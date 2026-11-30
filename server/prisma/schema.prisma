@@ -1,0 +1,23 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Contract {
+  id             Int      @id @default(autoincrement())
+  productName    String
+  quantity       Float
+  unit           String
+  pricePerUnit   Int // integer VND
+  deliveryDate   DateTime
+  farmerName     String
+  enterpriseName String
+  paymentTerms   String // 50_50 | 30_70 | 100_delivery | 100_upfront (validated by zod)
+  status         String   @default("draft") // validated by zod; transitions are US-02
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
