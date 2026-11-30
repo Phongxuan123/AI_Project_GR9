@@ -13,14 +13,14 @@ Spec: `docs/PRD.md` (user stories US-01..US-05 are Must). Problem statement: `do
 - Allowed helper packages (explained and approved): `concurrently` (run client and server together), `tsx` (run TypeScript on the server). Nothing else without asking.
 
 ## Commands (run from repo root)
-- Install:        `npm install`
+- Install:        `npm install`  (then copy `.env.example` to `server/.env` once)
 - Dev (both):     `npm run dev`          (client http://localhost:5173, API http://localhost:3000)
 - Dev server:     `npm run dev -w server`
 - Dev client:     `npm run dev -w client`
 - DB migrate:     `cd server && npx prisma migrate dev --name <change>`
 - DB viewer:      `cd server && npx prisma studio`
-- Prisma client:  `cd server && npx prisma generate`
-- Build:          `npm run build`        (only if it is in package.json; check before using)
+- Prisma client:  `cd server && npx prisma generate`  (stop the dev server first on Windows, or it fails with EPERM)
+- Build:          `npm run build`
 - Lint:           not set up yet
 - Test:           not set up yet (Session 4). Do not invent `npm test`.
 
