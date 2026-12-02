@@ -1,12 +1,22 @@
 import { Router } from "express";
-import type { Contract } from "@prisma/client";
+import type { Contract, Milestone } from "@prisma/client";
 import { prisma } from "../lib/prisma";
-import { contractInputSchema } from "../schemas/contract";
+import { contractInputSchema, PAYMENT_TERMS } from "../schemas/contract";
+import type { PaymentTerms } from "../schemas/contract";
+import { buildMilestoneAmounts, depositInputSchema } from "../schemas/milestones";
 import { ALLOWED_TRANSITIONS, isContractStatus, statusInputSchema } from "../schemas/status";
 
 export const contractsRouter = Router();
 
-function toResponse(c: Contract) {
+type ContractWithMilestones = Contract & { milestones: Milestone[] };
+
+const withMilestones = { milestones: { orderBy: { step: "asc" } } } as const;
+
+function totalValueOf(c: Contract) {
+  return Math.round(c.quantity * c.pricePerUnit);
+}
+
+function toResponse(c: ContractWithMilestones) {
   return {
     id: c.id,
     productName: c.productName,
@@ -18,7 +28,18 @@ function toResponse(c: Contract) {
     enterpriseName: c.enterpriseName,
     paymentTerms: c.paymentTerms,
     status: c.status,
-    totalValue: Math.round(c.quantity * c.pricePerUnit),
+    totalValue: totalValueOf(c),
+    depositedAmount: c.depositedAmount,
+    releasedAmount: c.releasedAmount,
+    milestones: c.milestones.map((m) => ({
+      id: m.id,
+      step: m.step,
+      amount: m.amount,
+      confirmedByFarmer: m.confirmedByFarmer,
+      confirmedByEnterprise: m.confirmedByEnterprise,
+      released: m.released,
+      disputed: m.disputed,
+    })),
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
@@ -43,13 +64,14 @@ function parseBody(body: unknown) {
 contractsRouter.get("/", async (_req, res) => {
   const contracts = await prisma.contract.findMany({
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    include: withMilestones,
   });
   res.json(contracts.map(toResponse));
 });
 
 contractsRouter.get("/:id", async (req, res) => {
   const id = parseId(req.params.id);
-  const contract = id === null ? null : await prisma.contract.findUnique({ where: { id } });
+  const contract = id === null ? null : await prisma.contract.findUnique({ where: { id }, include: withMilestones });
   if (!contract) {
     res.status(404).json({ error: "Contract not found" });
     return;
@@ -63,13 +85,16 @@ contractsRouter.post("/", async (req, res) => {
     res.status(400).json({ error: parsed.error });
     return;
   }
-  const created = await prisma.contract.create({ data: { ...parsed.data, status: "draft" } });
+  const created = await prisma.contract.create({
+    data: { ...parsed.data, status: "draft" },
+    include: withMilestones,
+  });
   res.status(201).json(toResponse(created));
 });
 
 contractsRouter.put("/:id", async (req, res) => {
   const id = parseId(req.params.id);
-  const existing = id === null ? null : await prisma.contract.findUnique({ where: { id } });
+  const existing = id === null ? null : await prisma.contract.findUnique({ where: { id }, include: withMilestones });
   if (!existing || id === null) {
     res.status(404).json({ error: "Contract not found" });
     return;
@@ -83,13 +108,17 @@ contractsRouter.put("/:id", async (req, res) => {
     res.status(400).json({ error: parsed.error });
     return;
   }
-  const updated = await prisma.contract.update({ where: { id }, data: parsed.data });
+  const updated = await prisma.contract.update({
+    where: { id },
+    data: parsed.data,
+    include: withMilestones,
+  });
   res.json(toResponse(updated));
 });
 
 contractsRouter.delete("/:id", async (req, res) => {
   const id = parseId(req.params.id);
-  const existing = id === null ? null : await prisma.contract.findUnique({ where: { id } });
+  const existing = id === null ? null : await prisma.contract.findUnique({ where: { id }, include: withMilestones });
   if (!existing || id === null) {
     res.status(404).json({ error: "Contract not found" });
     return;
@@ -105,7 +134,7 @@ contractsRouter.delete("/:id", async (req, res) => {
 // US-02: change status along the allowed flow only.
 contractsRouter.patch("/:id/status", async (req, res) => {
   const id = parseId(req.params.id);
-  const existing = id === null ? null : await prisma.contract.findUnique({ where: { id } });
+  const existing = id === null ? null : await prisma.contract.findUnique({ where: { id }, include: withMilestones });
   if (!existing || id === null) {
     res.status(404).json({ error: "Contract not found" });
     return;
@@ -121,11 +150,63 @@ contractsRouter.patch("/:id/status", async (req, res) => {
     res.status(400).json({ error: `Cannot change status from ${existing.status} to ${next}` });
     return;
   }
-  if (next === "completed") {
-    // TODO(US-03): replace with "every milestone is released" once milestones exist.
-    res.status(400).json({ error: "Cannot complete: milestones are not available yet (US-03)" });
+  if (next === "completed" && existing.milestones.some((m) => !m.released)) {
+    res.status(400).json({ error: "Cannot complete: every milestone must be released first" });
     return;
   }
-  const updated = await prisma.contract.update({ where: { id }, data: { status: next } });
+  if (next === "signed") {
+    // US-03: generate milestones from the payment terms in the same transaction as the status change.
+    const terms = PAYMENT_TERMS.includes(existing.paymentTerms as PaymentTerms)
+      ? (existing.paymentTerms as PaymentTerms)
+      : null;
+    if (terms === null) {
+      res.status(400).json({ error: "Contract has invalid payment terms" });
+      return;
+    }
+    const amounts = buildMilestoneAmounts(terms, totalValueOf(existing));
+    const signed = await prisma.$transaction(async (tx) => {
+      await tx.milestone.createMany({
+        data: amounts.map((amount, i) => ({ contractId: existing.id, step: i + 1, amount })),
+      });
+      return tx.contract.update({ where: { id }, data: { status: next }, include: withMilestones });
+    });
+    res.json(toResponse(signed));
+    return;
+  }
+  const updated = await prisma.contract.update({
+    where: { id },
+    data: { status: next },
+    include: withMilestones,
+  });
+  res.json(toResponse(updated));
+});
+
+// US-03: record a deposit into escrow (simulated money).
+contractsRouter.post("/:id/deposit", async (req, res) => {
+  const id = parseId(req.params.id);
+  const existing = id === null ? null : await prisma.contract.findUnique({ where: { id }, include: withMilestones });
+  if (!existing || id === null) {
+    res.status(404).json({ error: "Contract not found" });
+    return;
+  }
+  if (existing.status !== "signed") {
+    res.status(400).json({ error: "Deposits are only allowed on a signed contract" });
+    return;
+  }
+  const parsed = depositInputSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+    return;
+  }
+  const total = totalValueOf(existing);
+  if (existing.depositedAmount + parsed.data.amount > total) {
+    res.status(400).json({ error: `Deposit would exceed the total value (${total})` });
+    return;
+  }
+  const updated = await prisma.contract.update({
+    where: { id },
+    data: { depositedAmount: { increment: parsed.data.amount } },
+    include: withMilestones,
+  });
   res.json(toResponse(updated));
 });

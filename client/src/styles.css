@@ -26,3 +26,4 @@ td.num { text-align: right; }
 .badge-signed { background: #dcfce7; }
 .badge-completed { background: #bbf7d0; }
 .badge-cancelled { background: #fecaca; }
+.detail-row td { background: #f8fafc; }

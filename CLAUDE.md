@@ -52,3 +52,11 @@ Templates/               course templates (do not edit)
 - Only implement what is asked. List suggestions separately.
 - If something in the PRD is unclear, ask instead of guessing.
 - Update this file when the stack or a command changes.
+
+## Lessons from Lab 03 (rules added)
+- Implement one plan step at a time; stop after each step and say how to verify it. One step = one commit.
+- Save the approved plan in `docs/notes/us-XX.md` before coding and tick steps off as they finish.
+- Use `git add -A` (not `commit -am`) so new files are included, then check `git status`. Never commit logs or `*.db`.
+- Do not refactor files the current story does not need. If an AC depends on a later story, say so in the plan.
+- Stop the dev server before `prisma generate` / `migrate dev` on Windows (EPERM otherwise).
+- Empty query parameters mean "no filter", not "match nothing".

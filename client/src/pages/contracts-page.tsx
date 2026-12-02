@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
   PAYMENT_TERMS,
   createContract,
   deleteContract,
+  depositToContract,
   NEXT_STATUSES,
   listContracts,
   updateContract,
@@ -112,6 +113,7 @@ export function ContractsPage() {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [depositInputs, setDepositInputs] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
     try {
@@ -189,6 +191,18 @@ export function ContractsPage() {
       setListError(null);
     } catch (err) {
       setListError(err instanceof Error ? err.message : "Failed to change status");
+    }
+    await load();
+  }
+
+  async function onDeposit(c: Contract) {
+    const amount = Number(depositInputs[c.id] ?? "");
+    try {
+      await depositToContract(c.id, amount);
+      setListError(null);
+      setDepositInputs((d) => ({ ...d, [c.id]: "" }));
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : "Failed to record deposit");
     }
     await load();
   }
@@ -285,7 +299,8 @@ export function ContractsPage() {
               </thead>
               <tbody>
                 {contracts.map((c) => (
-                  <tr key={c.id}>
+                  <Fragment key={c.id}>
+                  <tr>
                     <td>{c.id}</td>
                     <td>{c.productName}</td>
                     <td>
@@ -323,6 +338,40 @@ export function ContractsPage() {
                       )}
                     </td>
                   </tr>
+                  {c.milestones.length > 0 && (
+                    <tr className="detail-row">
+                      <td colSpan={11}>
+                        <strong>Escrow:</strong> deposited {vnd.format(c.depositedAmount)} /{" "}
+                        {vnd.format(c.totalValue)} VND, released {vnd.format(c.releasedAmount)}
+                        <ul>
+                          {c.milestones.map((m) => (
+                            <li key={m.id}>
+                              Milestone {m.step}: {vnd.format(m.amount)} VND
+                              {m.released ? " (released)" : m.disputed ? " (disputed)" : ""}
+                            </li>
+                          ))}
+                        </ul>
+                        {c.status === "signed" && (
+                          <div className="actions">
+                            <input
+                              type="number"
+                              min={1}
+                              step={1}
+                              placeholder="Deposit amount (VND)"
+                              value={depositInputs[c.id] ?? ""}
+                              onChange={(e) =>
+                                setDepositInputs((d) => ({ ...d, [c.id]: e.target.value }))
+                              }
+                            />
+                            <button type="button" onClick={() => void onDeposit(c)}>
+                              Record deposit
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
