@@ -8,16 +8,33 @@ datasource db {
 }
 
 model Contract {
-  id             Int      @id @default(autoincrement())
-  productName    String
-  quantity       Float
-  unit           String
-  pricePerUnit   Int // integer VND
-  deliveryDate   DateTime
-  farmerName     String
-  enterpriseName String
-  paymentTerms   String // 50_50 | 30_70 | 100_delivery | 100_upfront (validated by zod)
-  status         String   @default("draft") // validated by zod; transitions are US-02
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              Int         @id @default(autoincrement())
+  productName     String
+  quantity        Float
+  unit            String
+  pricePerUnit    Int // integer VND
+  deliveryDate    DateTime
+  farmerName      String
+  enterpriseName  String
+  paymentTerms    String // 50_50 | 30_70 | 100_delivery | 100_upfront (validated by zod)
+  status          String      @default("draft") // validated by zod; transitions are US-02
+  depositedAmount Int         @default(0) // integer VND, never above total value (US-03)
+  releasedAmount  Int         @default(0) // integer VND, increased on release (US-04)
+  milestones      Milestone[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Milestone {
+  id                    Int      @id @default(autoincrement())
+  contractId            Int
+  contract              Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  step                  Int // 1-based order
+  amount                Int // integer VND
+  confirmedByFarmer     Boolean  @default(false)
+  confirmedByEnterprise Boolean  @default(false)
+  released              Boolean  @default(false)
+  disputed              Boolean  @default(false)
+
+  @@unique([contractId, step])
 }
