@@ -22,3 +22,7 @@ td.num { text-align: right; }
 .row-actions { display: flex; gap: 6px; }
 .badge { padding: 2px 8px; border-radius: 999px; background: #e4e7eb; font-size: .8rem; }
 .badge-draft { background: #fef3c7; }
+.badge-pending { background: #dbeafe; }
+.badge-signed { background: #dcfce7; }
+.badge-completed { background: #bbf7d0; }
+.badge-cancelled { background: #fecaca; }

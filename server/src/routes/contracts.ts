@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Contract } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { contractInputSchema } from "../schemas/contract";
+import { ALLOWED_TRANSITIONS, isContractStatus, statusInputSchema } from "../schemas/status";
 
 export const contractsRouter = Router();
 
@@ -99,4 +100,32 @@ contractsRouter.delete("/:id", async (req, res) => {
   }
   await prisma.contract.delete({ where: { id } });
   res.status(204).end();
+});
+
+// US-02: change status along the allowed flow only.
+contractsRouter.patch("/:id/status", async (req, res) => {
+  const id = parseId(req.params.id);
+  const existing = id === null ? null : await prisma.contract.findUnique({ where: { id } });
+  if (!existing || id === null) {
+    res.status(404).json({ error: "Contract not found" });
+    return;
+  }
+  const parsed = statusInputSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+    return;
+  }
+  const next = parsed.data.status;
+  const allowed = isContractStatus(existing.status) ? ALLOWED_TRANSITIONS[existing.status] : [];
+  if (!allowed.includes(next)) {
+    res.status(400).json({ error: `Cannot change status from ${existing.status} to ${next}` });
+    return;
+  }
+  if (next === "completed") {
+    // TODO(US-03): replace with "every milestone is released" once milestones exist.
+    res.status(400).json({ error: "Cannot complete: milestones are not available yet (US-03)" });
+    return;
+  }
+  const updated = await prisma.contract.update({ where: { id }, data: { status: next } });
+  res.json(toResponse(updated));
 });

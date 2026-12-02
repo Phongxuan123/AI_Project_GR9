@@ -4,10 +4,12 @@ import {
   PAYMENT_TERMS,
   createContract,
   deleteContract,
+  NEXT_STATUSES,
   listContracts,
   updateContract,
+  updateContractStatus,
 } from "../api/contracts";
-import type { Contract, ContractInput, PaymentTerms } from "../api/contracts";
+import type { Contract, ContractInput, ContractStatus, PaymentTerms } from "../api/contracts";
 
 interface FormState {
   productName: string;
@@ -181,6 +183,16 @@ export function ContractsPage() {
     }
   }
 
+  async function onChangeStatus(c: Contract, status: ContractStatus) {
+    try {
+      await updateContractStatus(c.id, status);
+      setListError(null);
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : "Failed to change status");
+    }
+    await load();
+  }
+
   function renderInput(key: FieldKey, type: "text" | "number" | "date", extra?: object) {
     const error = fieldErrors[key];
     return (
@@ -289,6 +301,16 @@ export function ContractsPage() {
                       <span className={`badge badge-${c.status}`}>{c.status}</span>
                     </td>
                     <td className="row-actions">
+                      {NEXT_STATUSES[c.status as ContractStatus]?.map((next) => (
+                        <button
+                          key={next}
+                          type="button"
+                          className={next === "cancelled" ? "danger" : "secondary"}
+                          onClick={() => void onChangeStatus(c, next)}
+                        >
+                          Mark {next}
+                        </button>
+                      ))}
                       {c.status === "draft" && (
                         <>
                           <button type="button" className="secondary" onClick={() => startEdit(c)}>
