@@ -126,5 +126,6 @@ describe("US-01 read, edit and delete", () => {
   it("PUT on an unknown id returns 404", async () => {
     const res = await request(app).put("/api/contracts/99999").send(validContract);
     expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Contract not found" }); // a missing route would also give 404, so check the body
   });
 });

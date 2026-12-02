@@ -58,6 +58,7 @@ describe("US-02 status flow", () => {
   it("returns 404 when the contract does not exist", async () => {
     const res = await setStatus(99999, "pending");
     expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Contract not found" });
   });
 
   it("AC4: a signed contract cannot be completed while a milestone is unreleased", async () => {

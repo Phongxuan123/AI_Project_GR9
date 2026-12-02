@@ -74,7 +74,9 @@ describe("US-03 deposits", () => {
   });
 
   it("returns 404 for an unknown contract", async () => {
-    expect((await deposit(99999, 1)).status).toBe(404);
+    const res = await deposit(99999, 1);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Contract not found" });
   });
 
   it("parallel deposits can never push the deposited amount above the total value", async () => {

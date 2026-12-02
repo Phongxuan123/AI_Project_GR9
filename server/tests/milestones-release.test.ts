@@ -57,6 +57,15 @@ describe("US-04 confirm a milestone", () => {
     expect(again.body.milestones[0].confirmedByFarmer).toBe(true);
   });
 
+  it("a milestone cannot be confirmed once the contract is cancelled", async () => {
+    const c = await createSignedContract();
+    await request(app).patch(`/api/contracts/${c.id}/status`).send({ status: "cancelled" }).expect(200);
+    const res = await request(app).post(confirmUrl(c.id, c.milestones[0].id)).send({ party: "farmer" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Milestones can only be confirmed on a signed contract");
+    expect((await contractOf(c.id)).milestones[0].confirmedByFarmer).toBe(false);
+  });
+
   it("returns 404 for an unknown contract, an unknown milestone, or a milestone of another contract", async () => {
     const a = await createSignedContract();
     const b = await createSignedContract();
