@@ -176,37 +176,42 @@ export function ContractsPage() {
 
   async function onDelete(c: Contract) {
     if (!window.confirm(`Delete contract "${c.productName}" (#${c.id})?`)) return;
+    let errorMessage: string | null = null;
     try {
       await deleteContract(c.id);
       if (editingId === c.id) resetForm();
-      setListError(null);
-      await load();
     } catch (err) {
-      setListError(err instanceof Error ? err.message : "Failed to delete contract");
-      await load();
+      errorMessage = err instanceof Error ? err.message : "Failed to delete contract";
     }
+    // load() clears listError on success, so set the error AFTER it finishes.
+    await load();
+    setListError(errorMessage);
   }
 
   async function onChangeStatus(c: Contract, status: ContractStatus) {
+    let errorMessage: string | null = null;
     try {
       await updateContractStatus(c.id, status);
-      setListError(null);
     } catch (err) {
-      setListError(err instanceof Error ? err.message : "Failed to change status");
+      errorMessage = err instanceof Error ? err.message : "Failed to change status";
     }
+    // load() clears listError on success, so set the error AFTER it finishes.
     await load();
+    setListError(errorMessage);
   }
 
   async function onDeposit(c: Contract) {
     const amount = Number(depositInputs[c.id] ?? "");
+    let errorMessage: string | null = null;
     try {
       await depositToContract(c.id, amount);
-      setListError(null);
       setDepositInputs((d) => ({ ...d, [c.id]: "" }));
     } catch (err) {
-      setListError(err instanceof Error ? err.message : "Failed to record deposit");
+      errorMessage = err instanceof Error ? err.message : "Failed to record deposit";
     }
+    // load() clears listError on success, so set the error AFTER it finishes.
     await load();
+    setListError(errorMessage);
   }
 
   // US-04: confirm or release a milestone. Errors are set AFTER load(), which clears them on success.
