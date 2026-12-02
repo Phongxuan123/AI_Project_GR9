@@ -63,3 +63,18 @@ export const updateContract = (id: number, input: ContractInput) =>
   request<Contract>(`${BASE}/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
 export const deleteContract = (id: number) => request<void>(`${BASE}/${id}`, { method: "DELETE" });
+
+export const CONTRACT_STATUSES = ["draft", "pending", "signed", "completed", "cancelled"] as const;
+export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
+
+// Mirrors the server table (US-02); the server stays the source of truth and still validates.
+export const NEXT_STATUSES: Record<ContractStatus, ContractStatus[]> = {
+  draft: ["pending", "cancelled"],
+  pending: ["signed", "cancelled"],
+  signed: ["completed", "cancelled"],
+  completed: [],
+  cancelled: [],
+};
+
+export const updateContractStatus = (id: number, status: ContractStatus) =>
+  request<Contract>(`${BASE}/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
