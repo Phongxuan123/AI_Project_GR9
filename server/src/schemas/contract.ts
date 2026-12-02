@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const PAYMENT_TERMS = ["50_50", "30_70", "100_delivery", "100_upfront"] as const;
+export type PaymentTerms = (typeof PAYMENT_TERMS)[number];
 
 // Empty string or null counts as "missing" so it yields "<Field> is required".
 const emptyToUndefined = (v: unknown) =>
