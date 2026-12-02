@@ -203,11 +203,21 @@ contractsRouter.post("/:id/deposit", async (req, res) => {
     res.status(400).json({ error: `Deposit would exceed the total value (${total})` });
     return;
   }
-  const updated = await prisma.contract.update({
-    where: { id },
+  // One atomic UPDATE ... WHERE: the "does not exceed total" check and the increment happen
+  // together, so parallel deposits cannot push the amount past the total value.
+  const applied = await prisma.contract.updateMany({
+    where: { id, status: "signed", depositedAmount: { lte: total - parsed.data.amount } },
     data: { depositedAmount: { increment: parsed.data.amount } },
-    include: withMilestones,
   });
+  if (applied.count === 0) {
+    res.status(400).json({ error: `Deposit would exceed the total value (${total})` });
+    return;
+  }
+  const updated = await prisma.contract.findUnique({ where: { id }, include: withMilestones });
+  if (!updated) {
+    res.status(404).json({ error: "Contract not found" });
+    return;
+  }
   res.json(toResponse(updated));
 });
 
