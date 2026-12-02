@@ -1,4 +1,4 @@
-# AI Engineering Log – Phongxuan
+# AI Engineering Log – Phulong
 
 ## 2026-12-02 – US-02 Contract status flow + US-03 Escrow milestones (pair: <driver> + <navigator>)
 
