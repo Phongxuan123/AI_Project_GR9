@@ -46,3 +46,16 @@ export const confirmUrl = (contractId: number, milestoneId: number) =>
   `/api/contracts/${contractId}/milestones/${milestoneId}/confirm`;
 export const releaseUrl = (contractId: number, milestoneId: number) =>
   `/api/contracts/${contractId}/milestones/${milestoneId}/release`;
+
+/** Takes a draft contract with ONE milestone all the way to `completed` (deposit, confirm both sides, release). */
+export async function completeContract(id: number) {
+  await setStatus(id, "pending");
+  await setStatus(id, "signed");
+  const c = (await request(app).get(`/api/contracts/${id}`)).body;
+  await request(app).post(`/api/contracts/${id}/deposit`).send({ amount: c.totalValue }).expect(200);
+  const mid = c.milestones[0].id;
+  await request(app).post(confirmUrl(id, mid)).send({ party: "farmer" }).expect(200);
+  await request(app).post(confirmUrl(id, mid)).send({ party: "enterprise" }).expect(200);
+  await request(app).post(releaseUrl(id, mid)).expect(200);
+  await setStatus(id, "completed");
+}
