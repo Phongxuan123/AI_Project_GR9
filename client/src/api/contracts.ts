@@ -1,6 +1,16 @@
 export const PAYMENT_TERMS = ["50_50", "30_70", "100_delivery", "100_upfront"] as const;
 export type PaymentTerms = (typeof PAYMENT_TERMS)[number];
 
+export interface Milestone {
+  id: number;
+  step: number;
+  amount: number;
+  confirmedByFarmer: boolean;
+  confirmedByEnterprise: boolean;
+  released: boolean;
+  disputed: boolean;
+}
+
 export interface Contract {
   id: number;
   productName: string;
@@ -13,6 +23,9 @@ export interface Contract {
   paymentTerms: PaymentTerms;
   status: string;
   totalValue: number;
+  depositedAmount: number;
+  releasedAmount: number;
+  milestones: Milestone[];
   createdAt: string;
   updatedAt: string;
 }
@@ -78,3 +91,6 @@ export const NEXT_STATUSES: Record<ContractStatus, ContractStatus[]> = {
 
 export const updateContractStatus = (id: number, status: ContractStatus) =>
   request<Contract>(`${BASE}/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+
+export const depositToContract = (id: number, amount: number) =>
+  request<Contract>(`${BASE}/${id}/deposit`, { method: "POST", body: JSON.stringify({ amount }) });
