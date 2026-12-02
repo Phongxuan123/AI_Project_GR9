@@ -4,3 +4,7 @@ node_modules
 *.db-journal
 dist
 .srv.log
+test.db*
+e2e.db*
+test-results
+playwright-report

@@ -10,7 +10,7 @@ Spec: `docs/PRD.md` (user stories US-01..US-05 are Must). Problem statement: `do
 - Database: Prisma ORM + SQLite (file `server/prisma/dev.db`). PostgreSQL in Session 9.
 - Validation: zod (server side, in `server/src/schemas/`)
 - Monorepo: npm workspaces (`client`, `server`)
-- Allowed helper packages (explained and approved): `concurrently` (run client and server together), `tsx` (run TypeScript on the server). Nothing else without asking.
+- Allowed helper packages (explained and approved): `concurrently` (run client and server together), `tsx` (run TypeScript on the server). Test tools (Lab 04): `vitest`, `supertest`, `@testing-library/*`, `jsdom`, `@playwright/test`. Nothing else without asking.
 
 ## Commands (run from repo root)
 - Install:        `npm install`  (then copy `.env.example` to `server/.env` once)
@@ -22,7 +22,9 @@ Spec: `docs/PRD.md` (user stories US-01..US-05 are Must). Problem statement: `do
 - Prisma client:  `cd server && npx prisma generate`  (stop the dev server first on Windows, or it fails with EPERM)
 - Build:          `npm run build`
 - Lint:           not set up yet
-- Test:           not set up yet (Session 4). Do not invent `npm test`.
+- Test (unit + API): `npm test`   (server: Vitest + Supertest on a separate SQLite file `server/prisma/test.db`; client: Vitest + Testing Library + jsdom)
+- Test (E2E):     `npm run test:e2e`  (Playwright in `e2e/`; starts both dev servers itself on `server/prisma/e2e.db`; first time: `npx playwright install chromium`)
+- One server test file: `npm test -w server -- tests/<file>.test.ts`
 
 ## Folder structure
 ```
@@ -60,3 +62,11 @@ Templates/               course templates (do not edit)
 - Do not refactor files the current story does not need. If an AC depends on a later story, say so in the plan.
 - Stop the dev server before `prisma generate` / `migrate dev` on Windows (EPERM otherwise).
 - Empty query parameters mean "no filter", not "match nothing".
+
+## Lessons from Lab 04 (testing rules added)
+- Never change tests to make them pass without asking. If a test looks wrong, stop and explain why.
+- For a new story: the acceptance-criteria tests are written first and committed while red (`test: ... (failing)`); only then is the implementation written.
+- No special-casing of test data in the code (`if (title === "...")`) and no hard-coded expected values.
+- Tests use the separate test database (`server/prisma/test.db`), never `dev.db`. E2E uses `e2e.db`.
+- A good test asserts the exact status code AND the error message or body, not `toBeDefined()`. Cover the error path of every acceptance criterion, not only the happy path.
+- Run `npm test` before every commit; CI runs `npm test` and `npm run test:e2e` on every pull request.
