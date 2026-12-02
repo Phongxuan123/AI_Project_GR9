@@ -29,3 +29,18 @@ export const depositInputSchema = z.object({
       .gt(0, "Amount must be greater than 0"),
   ),
 });
+
+export const PARTIES = ["farmer", "enterprise"] as const;
+export type Party = (typeof PARTIES)[number];
+
+// US-04: who is confirming. No login in v1, so the party is named in the body.
+export const confirmInputSchema = z.object({
+  party: z.enum(PARTIES, {
+    errorMap: (issue) => ({
+      message:
+        issue.code === "invalid_type" && issue.received === "undefined"
+          ? "Party is required"
+          : "Party must be farmer or enterprise",
+    }),
+  }),
+});

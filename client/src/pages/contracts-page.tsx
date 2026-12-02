@@ -4,9 +4,11 @@ import {
   PAYMENT_TERMS,
   createContract,
   deleteContract,
+  confirmMilestone,
   depositToContract,
   NEXT_STATUSES,
   listContracts,
+  releaseMilestone,
   updateContract,
   updateContractStatus,
 } from "../api/contracts";
@@ -174,37 +176,54 @@ export function ContractsPage() {
 
   async function onDelete(c: Contract) {
     if (!window.confirm(`Delete contract "${c.productName}" (#${c.id})?`)) return;
+    let errorMessage: string | null = null;
     try {
       await deleteContract(c.id);
       if (editingId === c.id) resetForm();
-      setListError(null);
-      await load();
     } catch (err) {
-      setListError(err instanceof Error ? err.message : "Failed to delete contract");
-      await load();
+      errorMessage = err instanceof Error ? err.message : "Failed to delete contract";
     }
+    // load() clears listError on success, so set the error AFTER it finishes.
+    await load();
+    setListError(errorMessage);
   }
 
   async function onChangeStatus(c: Contract, status: ContractStatus) {
+    let errorMessage: string | null = null;
     try {
       await updateContractStatus(c.id, status);
-      setListError(null);
     } catch (err) {
-      setListError(err instanceof Error ? err.message : "Failed to change status");
+      errorMessage = err instanceof Error ? err.message : "Failed to change status";
     }
+    // load() clears listError on success, so set the error AFTER it finishes.
     await load();
+    setListError(errorMessage);
   }
 
   async function onDeposit(c: Contract) {
     const amount = Number(depositInputs[c.id] ?? "");
+    let errorMessage: string | null = null;
     try {
       await depositToContract(c.id, amount);
-      setListError(null);
       setDepositInputs((d) => ({ ...d, [c.id]: "" }));
     } catch (err) {
-      setListError(err instanceof Error ? err.message : "Failed to record deposit");
+      errorMessage = err instanceof Error ? err.message : "Failed to record deposit";
+    }
+    // load() clears listError on success, so set the error AFTER it finishes.
+    await load();
+    setListError(errorMessage);
+  }
+
+  // US-04: confirm or release a milestone. Errors are set AFTER load(), which clears them on success.
+  async function onMilestoneAction(action: () => Promise<unknown>, fallback: string) {
+    let errorMessage: string | null = null;
+    try {
+      await action();
+    } catch (err) {
+      errorMessage = err instanceof Error ? err.message : fallback;
     }
     await load();
+    setListError(errorMessage);
   }
 
   function renderInput(key: FieldKey, type: "text" | "number" | "date", extra?: object) {
@@ -348,6 +367,45 @@ export function ContractsPage() {
                             <li key={m.id}>
                               Milestone {m.step}: {vnd.format(m.amount)} VND
                               {m.released ? " (released)" : m.disputed ? " (disputed)" : ""}
+                              {c.status === "signed" && !m.released && (
+                                <span className="row-actions">
+                                  {(["farmer", "enterprise"] as const).map((party) => {
+                                    const done = party === "farmer" ? m.confirmedByFarmer : m.confirmedByEnterprise;
+                                    return done ? (
+                                      <span key={party} className="badge">
+                                        {party} confirmed
+                                      </span>
+                                    ) : (
+                                      <button
+                                        key={party}
+                                        type="button"
+                                        className="secondary"
+                                        aria-label={`Confirm milestone ${m.step} as ${party}`}
+                                        onClick={() =>
+                                          void onMilestoneAction(
+                                            () => confirmMilestone(c.id, m.id, party),
+                                            "Failed to confirm milestone",
+                                          )
+                                        }
+                                      >
+                                        Confirm as {party}
+                                      </button>
+                                    );
+                                  })}
+                                  <button
+                                    type="button"
+                                    aria-label={`Release milestone ${m.step}`}
+                                    onClick={() =>
+                                      void onMilestoneAction(
+                                        () => releaseMilestone(c.id, m.id),
+                                        "Failed to release milestone",
+                                      )
+                                    }
+                                  >
+                                    Release
+                                  </button>
+                                </span>
+                              )}
                             </li>
                           ))}
                         </ul>

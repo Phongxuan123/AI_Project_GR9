@@ -3,7 +3,7 @@ import type { Contract, Milestone } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { contractInputSchema, PAYMENT_TERMS } from "../schemas/contract";
 import type { PaymentTerms } from "../schemas/contract";
-import { buildMilestoneAmounts, depositInputSchema } from "../schemas/milestones";
+import { buildMilestoneAmounts, confirmInputSchema, depositInputSchema } from "../schemas/milestones";
 import { ALLOWED_TRANSITIONS, isContractStatus, statusInputSchema } from "../schemas/status";
 
 export const contractsRouter = Router();
@@ -203,10 +203,97 @@ contractsRouter.post("/:id/deposit", async (req, res) => {
     res.status(400).json({ error: `Deposit would exceed the total value (${total})` });
     return;
   }
-  const updated = await prisma.contract.update({
-    where: { id },
+  // One atomic UPDATE ... WHERE: the "does not exceed total" check and the increment happen
+  // together, so parallel deposits cannot push the amount past the total value.
+  const applied = await prisma.contract.updateMany({
+    where: { id, status: "signed", depositedAmount: { lte: total - parsed.data.amount } },
     data: { depositedAmount: { increment: parsed.data.amount } },
-    include: withMilestones,
   });
+  if (applied.count === 0) {
+    res.status(400).json({ error: `Deposit would exceed the total value (${total})` });
+    return;
+  }
+  const updated = await prisma.contract.findUnique({ where: { id }, include: withMilestones });
+  if (!updated) {
+    res.status(404).json({ error: "Contract not found" });
+    return;
+  }
   res.json(toResponse(updated));
+});
+
+// US-04: find a contract and one of ITS milestones (a milestone id from another contract is "not found").
+async function findMilestone(contractRaw: string, milestoneRaw: string) {
+  const contractId = parseId(contractRaw);
+  const milestoneId = parseId(milestoneRaw);
+  const contract = contractId === null ? null : await prisma.contract.findUnique({ where: { id: contractId } });
+  if (!contract || contractId === null) return { error: "Contract not found" } as const;
+  const milestone = milestoneId === null ? null : await prisma.milestone.findFirst({ where: { id: milestoneId, contractId } });
+  if (!milestone || milestoneId === null) return { error: "Milestone not found" } as const;
+  return { contract, milestone, contractId, milestoneId } as const;
+}
+
+async function sendContract(res: import("express").Response, id: number) {
+  const full = await prisma.contract.findUnique({ where: { id }, include: withMilestones });
+  res.json(toResponse(full as ContractWithMilestones));
+}
+
+// US-04: one side confirms a milestone.
+contractsRouter.post("/:id/milestones/:milestoneId/confirm", async (req, res) => {
+  const found = await findMilestone(req.params.id, req.params.milestoneId);
+  if ("error" in found) {
+    res.status(404).json({ error: found.error });
+    return;
+  }
+  const parsed = confirmInputSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+    return;
+  }
+  if (found.contract.status !== "signed") {
+    res.status(400).json({ error: "Milestones can only be confirmed on a signed contract" });
+    return;
+  }
+  await prisma.milestone.update({
+    where: { id: found.milestoneId },
+    data: parsed.data.party === "farmer" ? { confirmedByFarmer: true } : { confirmedByEnterprise: true },
+  });
+  await sendContract(res, found.contractId);
+});
+
+// SQLite has one writer and one connection, so concurrent interactive transactions queue up and time out.
+// Release requests are therefore run one after another inside this single server process
+// (enough for the localhost demo; with PostgreSQL in Session 9 use row locks instead).
+let releaseQueue: Promise<unknown> = Promise.resolve();
+function runOneAtATime<T>(task: () => Promise<T>): Promise<T> {
+  const next = releaseQueue.then(task, task);
+  releaseQueue = next.catch(() => undefined);
+  return next;
+}
+
+// US-04: release a milestone once both sides confirmed it and escrow holds enough money.
+contractsRouter.post("/:id/milestones/:milestoneId/release", (req, res, next) => {
+  runOneAtATime(async () => {
+    const found = await findMilestone(req.params.id, req.params.milestoneId);
+    if ("error" in found) {
+      res.status(404).json({ error: found.error });
+      return;
+    }
+    const { contract, milestone, contractId, milestoneId } = found;
+    const reject = (message: string) => void res.status(400).json({ error: message });
+    if (contract.status !== "signed") return reject("Milestones can only be released on a signed contract");
+    if (milestone.released) return reject("Milestone is already released");
+    if (milestone.disputed) return reject("A disputed milestone cannot be released");
+    if (!milestone.confirmedByFarmer || !milestone.confirmedByEnterprise) {
+      return reject("Both parties must confirm the milestone before it can be released");
+    }
+    if (contract.depositedAmount - contract.releasedAmount < milestone.amount) {
+      return reject("Deposited amount is not enough to release this milestone");
+    }
+    // The milestone flag and the contract's released amount change together or not at all.
+    await prisma.$transaction([
+      prisma.milestone.update({ where: { id: milestoneId }, data: { released: true } }),
+      prisma.contract.update({ where: { id: contractId }, data: { releasedAmount: { increment: milestone.amount } } }),
+    ]);
+    await sendContract(res, contractId);
+  }).catch(next);
 });
