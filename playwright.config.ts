@@ -1,8 +1,6 @@
 import { defineConfig } from "@playwright/test";
-import { rmSync } from "node:fs";
 
-// The E2E run uses its own SQLite file, rebuilt from the migrations each time.
-for (const f of ["e2e.db", "e2e.db-journal"]) rmSync(`server/prisma/${f}`, { force: true });
+// The E2E run uses its own SQLite file (server/prisma/e2e.db), rebuilt from the migrations each time.
 
 export default defineConfig({
   testDir: "./e2e",
@@ -12,7 +10,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: { baseURL: "http://localhost:5173", trace: "retain-on-failure" },
   webServer: {
-    command: "npm run db:deploy -w server && npm run dev",
+    command: "node e2e/reset-db.mjs && npm run db:deploy -w server && npm run dev",
     url: "http://localhost:5173",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
