@@ -94,3 +94,14 @@ export const updateContractStatus = (id: number, status: ContractStatus) =>
 
 export const depositToContract = (id: number, amount: number) =>
   request<Contract>(`${BASE}/${id}/deposit`, { method: "POST", body: JSON.stringify({ amount }) });
+
+export type Party = "farmer" | "enterprise";
+
+export const confirmMilestone = (contractId: number, milestoneId: number, party: Party) =>
+  request<Contract>(`${BASE}/${contractId}/milestones/${milestoneId}/confirm`, {
+    method: "POST",
+    body: JSON.stringify({ party }),
+  });
+
+export const releaseMilestone = (contractId: number, milestoneId: number) =>
+  request<Contract>(`${BASE}/${contractId}/milestones/${milestoneId}/release`, { method: "POST" });

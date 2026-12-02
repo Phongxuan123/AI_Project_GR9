@@ -4,9 +4,11 @@ import {
   PAYMENT_TERMS,
   createContract,
   deleteContract,
+  confirmMilestone,
   depositToContract,
   NEXT_STATUSES,
   listContracts,
+  releaseMilestone,
   updateContract,
   updateContractStatus,
 } from "../api/contracts";
@@ -207,6 +209,18 @@ export function ContractsPage() {
     await load();
   }
 
+  // US-04: confirm or release a milestone. Errors are set AFTER load(), which clears them on success.
+  async function onMilestoneAction(action: () => Promise<unknown>, fallback: string) {
+    let errorMessage: string | null = null;
+    try {
+      await action();
+    } catch (err) {
+      errorMessage = err instanceof Error ? err.message : fallback;
+    }
+    await load();
+    setListError(errorMessage);
+  }
+
   function renderInput(key: FieldKey, type: "text" | "number" | "date", extra?: object) {
     const error = fieldErrors[key];
     return (
@@ -348,6 +362,45 @@ export function ContractsPage() {
                             <li key={m.id}>
                               Milestone {m.step}: {vnd.format(m.amount)} VND
                               {m.released ? " (released)" : m.disputed ? " (disputed)" : ""}
+                              {c.status === "signed" && !m.released && (
+                                <span className="row-actions">
+                                  {(["farmer", "enterprise"] as const).map((party) => {
+                                    const done = party === "farmer" ? m.confirmedByFarmer : m.confirmedByEnterprise;
+                                    return done ? (
+                                      <span key={party} className="badge">
+                                        {party} confirmed
+                                      </span>
+                                    ) : (
+                                      <button
+                                        key={party}
+                                        type="button"
+                                        className="secondary"
+                                        aria-label={`Confirm milestone ${m.step} as ${party}`}
+                                        onClick={() =>
+                                          void onMilestoneAction(
+                                            () => confirmMilestone(c.id, m.id, party),
+                                            "Failed to confirm milestone",
+                                          )
+                                        }
+                                      >
+                                        Confirm as {party}
+                                      </button>
+                                    );
+                                  })}
+                                  <button
+                                    type="button"
+                                    aria-label={`Release milestone ${m.step}`}
+                                    onClick={() =>
+                                      void onMilestoneAction(
+                                        () => releaseMilestone(c.id, m.id),
+                                        "Failed to release milestone",
+                                      )
+                                    }
+                                  >
+                                    Release
+                                  </button>
+                                </span>
+                              )}
                             </li>
                           ))}
                         </ul>
