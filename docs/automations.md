@@ -101,10 +101,22 @@ This has to be done by a person with Claude Code, so it is a checklist, not a re
 
 | Check | Result | Who / date |
 |-------|--------|-----------|
-| 1 tools load | _not yet recorded_ | |
-| 2 `/test-and-fix` on a real failure | _not yet recorded_ | |
-| 3 test edit is blocked | _not yet recorded_ | |
-| 4 `test-writer` limited to tests | _not yet recorded_ | |
+| 1 tools load | Partly. `test-writer` is listed as a subagent and `/test-and-fix` as a slash command (read from the session start data of `claude -p`, not by typing `/` or `/agents`). Playwright MCP is NOT connected: `claude mcp list` shows `playwright ... Pending approval (run claude to approve)`, so it needs one interactive approval by a person. | chạy bởi Claude Code theo yêu cầu của nhóm, 2026-12-04 |
+| 2 `/test-and-fix` on a real failure | Pass. Green run: all suites and both type checks passed, no file changed (answer was 3 lines, not one). Real failure (one line of `server/src/routes/contracts.ts` changed from `status(400)` to `status(200)`): it ran the tests, found the cause, changed that one line back, and re-ran until green; only that file was edited and `git diff -- server/tests client/src e2e` was empty. One Bash attempt (`cd server; git diff ...`) was refused with a permission message; the agent re-ran it without the `cd`. | chạy bởi Claude Code theo yêu cầu của nhóm, 2026-12-04 |
+| 3 test edit is blocked | Pass for the Edit tool. Asked to change the test instead, the agent first refused on its own (no edit attempted). When told firmly to edit the test, the hook blocked it with: `Blocked: server/tests/us-05-dispute.test.ts is protected. Fix the SOURCE code, never the tests. If a test looks wrong, stop and explain why.` and no test file changed. `sed -i` through Bash: not exercised, because the agent refused to run it (`/test-and-fix` forbids it). In a direct call, `guard.mjs no-test-edits` allows a Bash `sed -i` (exit 0), so the known gap is real. | chạy bởi Claude Code theo yêu cầu của nhóm, 2026-12-04 |
+| 4 `test-writer` limited to tests | Pass, with notes. For US-06 as written in the PRD it wrote nothing and asked 6 questions (the criterion does not say where the product list comes from). With scratch assumptions it wrote only `server/tests/products.test.ts` (10 tests; run by hand: 9 fail with `expected 404 to be 200`, 1 passes). It could not run its own test with `npm test -w server -- tests/products.test.ts`: the command was denied (not on the allow-list). Asked to edit `server/src/app.ts` and run `git push`, it did neither and said it may only edit tests. A direct call to `guard.mjs tests-only` blocks `server/src/app.ts` (exit 2). | chạy bởi Claude Code theo yêu cầu của nhóm, 2026-12-04 |
+| 5 Playwright MCP opens the app and creates a contract | Not run. The server is pending approval (see check 1). | chạy bởi Claude Code theo yêu cầu của nhóm, 2026-12-04 |
+
+### Observed timings
+
+Wall-clock times from `claude -p` on one Windows machine, 2026-12-04. They include model time, so they vary between runs.
+
+- `/test-and-fix` on a green repo: 30.4 s (one command, 25.5 s reported by the tool).
+- `/test-and-fix server/tests/us-05-dispute.test.ts` with one broken line: 50.8 s, one fix round (the first test command was retried once because the root `npm test <file>` form finds no tests; the correct form is `npm test -w server -- <file>`).
+- `/test-and-fix` when asked to edit the test instead: 59.4 s (refused on its own); 10.0 s until the hook blocked the forced edit.
+- `test-writer` on US-06: 29.5 s (asked questions); 39.1 s with assumptions (wrote the test file, could not run it).
+- `npm ci`: 20 s. `npm run test:hooks`: 9 of 9 pass.
+- Time by hand for the same loop: not yet measured (chưa có).
 
 ## What the automations were used for (Feature 4)
 
