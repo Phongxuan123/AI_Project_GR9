@@ -5,12 +5,12 @@ PreOnic: a web app where farmers and buying enterprises create, sign and carry o
 Spec: `docs/PRD.md` (user stories US-01..US-05 are Must). Problem statement: `docs/problem-statement.md`.
 
 ## Stack
-- `client/`: React + Vite + TypeScript
+- `client/`: React + Vite + TypeScript + Tailwind CSS v4 via `@tailwindcss/vite`
 - `server/`: Node.js + Express + TypeScript
 - Database: Prisma ORM + SQLite (file `server/prisma/dev.db`). PostgreSQL in Session 9.
 - Validation: zod (server side, in `server/src/schemas/`)
 - Monorepo: npm workspaces (`client`, `server`)
-- Allowed helper packages (explained and approved): `concurrently` (run client and server together), `tsx` (run TypeScript on the server). Test tools (Lab 04): `vitest`, `supertest`, `@testing-library/*`, `jsdom`, `@playwright/test`. Nothing else without asking.
+- Allowed helper packages (explained and approved): `concurrently` (run client and server together), `tsx` (run TypeScript on the server), plus `tailwindcss` and `@tailwindcss/vite` for the client (Lab 06). Test tools (Lab 04): `vitest`, `supertest`, `@testing-library/*`, `jsdom`, `@playwright/test`. Nothing else without asking.
 
 ## Commands (run from repo root)
 - Install:        `npm install`  (then copy `.env.example` to `server/.env` once)
@@ -30,6 +30,9 @@ Spec: `docs/PRD.md` (user stories US-01..US-05 are Must). Problem statement: `do
 ```
 client/src/pages/        one file per page
 client/src/api/          fetch helpers that call /api/*
+client/src/components/   reusable UI components
+client/src/components/generated/   integrated UI prototype components
+client/src/styles/       shared UI design tokens
 server/src/routes/       one router per entity
 server/src/schemas/      zod schemas
 server/prisma/           schema.prisma and migrations
@@ -70,3 +73,13 @@ Templates/               course templates (do not edit)
 - Tests use the separate test database (`server/prisma/test.db`), never `dev.db`. E2E uses `e2e.db`.
 - A good test asserts the exact status code AND the error message or body, not `toBeDefined()`. Cover the error path of every acceptance criterion, not only the happy path.
 - Run `npm test` before every commit; CI runs `npm test` and `npm run test:e2e` on every pull request.
+
+## UI rules
+
+- Use only the tokens in client/src/styles/tokens.css for colours and spacing. No hex codes in components.
+- Every input has a visible <label>. Buttons have text or aria-label.
+- Every list page handles loading, error and empty states.
+
+## Lessons from Lab 06
+
+- Keep contract rows and the accessible action names used by the E2E suite. Verify both the real data flow and keyboard operation at 375 px.

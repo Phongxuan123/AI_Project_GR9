@@ -1,4 +1,4 @@
-:root {
+@theme static {
   --color-primary: #0f766e;
   --color-primary-hover: #115e59;
   --color-accent: #f59e0b;
@@ -11,6 +11,9 @@
   --color-mint: #e0f2ed;
   --color-rose: #fee2e2;
   --color-control: #8b929e;
+}
+
+:root {
   --font-size-h1: 1.75rem;
   --font-size-h2: 1.25rem;
   --font-size-body: 1rem;
@@ -21,6 +24,7 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
   --radius: 0.5rem;
+  --workspace-width: 76rem;
 }
 
 @theme inline {
