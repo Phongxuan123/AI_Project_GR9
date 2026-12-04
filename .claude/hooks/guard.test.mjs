@@ -64,8 +64,13 @@ test("safe-bash: allows the test and read-only git commands", () => {
     "npx tsc --noEmit -p server",
     "npx tsc --noEmit -p client",
     "git diff",
+    "git diff --stat",
+    "git diff -- server/tests",
+    "git diff main...HEAD --name-only",
     "git log --oneline -5",
     "git status",
+    "git status -sb",
+    "git show HEAD~1",
   ]) {
     const r = decide("safe-bash", bash(c), root);
     assert.equal(r.allow, true, c);
@@ -89,6 +94,19 @@ test("safe-bash: blocks anything else and every shell operator", () => {
     "npx tsc --noEmit -p ../other",
     "cd server; git diff",
     "git restore server/tests/app.test.ts",
+    // options that can write a file or change what runs are refused, even in the "--name=value" form
+    "git diff --output=server/src/app.ts",
+    "git log --output=notes.txt",
+    "git show --output=x HEAD",
+    "git diff --output server/src/app.ts",
+    "git diff --ext-diff",
+    "git log --format=%H",
+    "npm test -w server -- --outputFile=x.json",
+    "npm test -w server -- --reporter junit --outputFile x.xml",
+    "npm test -w server -- tests/a.test.ts --outputFile x.xml",
+    "npm test -w server --reporter=junit",
+    "npm run test:e2e -- --output=somewhere",
+    "npx vitest run --config evil.config.ts",
   ]) {
     assert.equal(decide("safe-bash", bash(c), root).allow, false, c);
   }

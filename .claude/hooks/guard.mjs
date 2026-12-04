@@ -39,15 +39,42 @@ export function isProtectedPath(rel) {
   );
 }
 
-// Commands test-writer may run. No shell operators at all, so nothing can be chained or redirected.
-const SAFE_BASH = [
-  /^npm test( -w (server|client))?( -- [\w./@:-]+)*$/,
-  /^npx tsc --noEmit -p (server|client)$/,
-  /^npm run test:e2e( -- [\w./@:-]+)*$/,
-  /^npx vitest run( [\w./@:-]+)*$/,
-  /^git (status|diff|log|show)( [\w./@:=~^-]+)*$/,
-];
+// Commands the agents may run. Checked token by token: no shell operators at all, and no option
+// may be passed to a command unless it is on a fixed list. (A first version allowed any
+// `-x`/`--x` argument for git, and `git diff --output=<file>` can overwrite any file.)
 const SHELL_OPERATORS = /[;&|<>`$\n\r()]/;
+const PLAIN_ARG = /^[\w./@:~^][\w./@:=~^-]*$/; // a path, a revision or a test file; never starts with "-"
+const GIT_FLAGS = new Set([
+  "--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--oneline", "--no-color",
+  "--cached", "--staged", "--short", "--branch", "-s", "-sb", "-p", "--",
+]);
+
+function plainArgs(tokens) {
+  return tokens.every((t) => t === "--" || PLAIN_ARG.test(t));
+}
+
+export function isSafeCommand(cmd) {
+  const t = cmd.split(" ").filter((x) => x !== "");
+  if (t[0] === "npm" && t[1] === "test") {
+    let rest = t.slice(2);
+    if (rest[0] === "-w" && (rest[1] === "server" || rest[1] === "client")) rest = rest.slice(2);
+    if (rest.length === 0) return true;
+    return rest[0] === "--" && rest.length > 1 && plainArgs(rest.slice(1));
+  }
+  if (t[0] === "npm" && t[1] === "run" && t[2] === "test:e2e") {
+    const rest = t.slice(3);
+    if (rest.length === 0) return true;
+    return rest[0] === "--" && rest.length > 1 && plainArgs(rest.slice(1));
+  }
+  if (t[0] === "npx" && t[1] === "tsc") {
+    return t.length === 5 && t[2] === "--noEmit" && t[3] === "-p" && (t[4] === "server" || t[4] === "client");
+  }
+  if (t[0] === "npx" && t[1] === "vitest" && t[2] === "run") return plainArgs(t.slice(3));
+  if (t[0] === "git" && ["status", "diff", "log", "show"].includes(t[1])) {
+    return t.slice(2).every((x) => GIT_FLAGS.has(x) || /^-\d+$/.test(x) || (x !== "--" && PLAIN_ARG.test(x)));
+  }
+  return false;
+}
 
 export function decide(mode, input, projectDir) {
   const tool = input.tool_name;
@@ -56,7 +83,7 @@ export function decide(mode, input, projectDir) {
     if (tool !== "Bash") return { allow: true };
     const cmd = String(ti.command ?? "").trim();
     if (SHELL_OPERATORS.test(cmd)) return { allow: false, reason: "Shell operators are not allowed for this subagent." };
-    if (!SAFE_BASH.some((re) => re.test(cmd))) {
+    if (!isSafeCommand(cmd)) {
       return { allow: false, reason: `Command not on the allow-list: ${cmd}` };
     }
     // On the allow-list: approve it, so the agent can run its own tests without a prompt
