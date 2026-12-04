@@ -60,9 +60,8 @@ export function MilestonePanel({
                       <span key={party} className="status-badge status-completed">{party} confirmed</span>
                     ) : (
                       <button key={party} type="button" className="secondary"
-                        aria-label={`Confirm milestone ${step} as ${party}`}
                         onClick={() => onConfirm(contract, milestone, party)}>
-                        Confirm as {party}
+                        Confirm milestone {step} as {party}
                       </button>
                     );
                   })}

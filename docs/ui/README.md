@@ -7,6 +7,10 @@
 
 [Prompt and provenance](design-prompt.md) · [Decision](choice.md)
 
+[Before](before.png) · [Final desktop](final-desktop.png) · [Final mobile](final-mobile.png) · [API stopped](error-state.png)
+
+[Token contrast](tokens.md) · [Accessibility audit](a11y-audit.md)
+
 ## Reproduce the prototype captures
 
 From a detached worktree at `643b1dd`, run `npm ci`. Create a temporary `client/lab06-preview.html` with the normal client HTML, replacing the module entry with `/lab06-preview.tsx`. Create that module next to it.
