@@ -36,7 +36,7 @@ The loop in `/test-and-fix` needs a rule that a plain "run npm test" does not ha
 **How to run it.**
 ```
 /test-and-fix                                     # whole suite + type check
-/test-and-fix server/tests/us-05-dispute.test.ts  # one file
+/test-and-fix server/tests/us-05-dispute.test.ts  # one file (the command turns it into npm test -w server -- tests/us-05-dispute.test.ts)
 /test-and-fix e2e                                 # include the E2E suite
 ```
 
@@ -52,8 +52,9 @@ We did not invent a before/after figure: the numbers in the first row are real t
 
 **Safety.**
 - It must not edit tests, `e2e/`, `.env*`, `*.db`, CI files, `playwright.config.ts` or the hook scripts. Enforced by a **PreToolUse hook** (`guard.mjs no-test-edits`) declared in the command's frontmatter: the hook gets the path of every Edit/Write and exits with code 2 to block it. 9 unit tests in `.claude/hooks/guard.test.mjs` (run by `npm run test:hooks` and in CI) cover allowed paths, blocked paths, backslash paths, `..` paths, `.env.example`, and a hook input that cannot be parsed (it blocks).
-- Max 3 rounds, so it cannot loop forever. It never commits or pushes (no `git` command is pre-approved).
-- **Known gaps (honest list).** (1) The hook covers Edit/Write/MultiEdit; if the agent asks to run a shell command that writes a file (`sed -i`), the normal permission prompt is the only barrier, so keep the default permission mode and read each command. (2) A hook that crashes or times out does not block by default in Claude Code, so we also rely on the guard failing closed for bad input. (3) Hooks that come from project files run only after the workspace trust prompt for the folder has been accepted (the Claude Code docs say this for project subagents); in an untrusted folder the guard does not run.
+- A second hook (`guard.mjs safe-bash`) on the command's Bash calls allows only `npm test`, `npm run test:e2e`, `npx tsc --noEmit -p server|client` and read-only `git status|diff|log|show`, with no shell operators. So `sed -i`, redirects, `git push`, `git restore` and chained commands are refused (added after the first real run found that the Edit/Write hook alone left `sed -i` open).
+- Max 3 rounds, so it cannot loop forever. It never commits or pushes.
+- **Known gaps (honest list).** (1) The Bash allow-list is a pattern match, not a sandbox: an allowed command such as `npm test` runs the repo's own test scripts, so anything those scripts do is allowed. (2) A hook that crashes or times out does not block by default in Claude Code, so we also rely on the guard failing closed for bad input. (3) Hooks that come from project files run only after the workspace trust prompt for the folder has been accepted (the Claude Code docs say this for project subagents); in an untrusted folder the guard does not run.
 
 ## 2. `test-writer` (subagent)
 
@@ -81,7 +82,7 @@ Use the test-writer subagent to write the tests for US-05.
 
 **Safety.**
 - It may write **only test files**: a PreToolUse hook (`guard.mjs tests-only`) blocks any Write/Edit outside `server/tests/`, `e2e/`, `client/src/test/` and `client/src/**/*.test.*|spec.*`; `.db` files are blocked too.
-- Its `Bash` is on an allow-list (`guard.mjs safe-bash`): only `npm test`, `npm run test:e2e`, `npx vitest run` and read-only `git status|diff|log|show`. Any shell operator (`; & | < > $ ( )` and backticks) is rejected, so commands cannot be chained or redirected, and `sed -i`, `git push`, `npm install`, `rm` are all refused. The unit tests include these cases.
+- Its `Bash` is on an allow-list (`guard.mjs safe-bash`): only `npm test`, `npm run test:e2e`, `npx tsc --noEmit -p server|client`, `npx vitest run` and read-only `git status|diff|log|show`. Commands on the list are approved by the hook itself, so the subagent can run its own new test without a prompt (the first real run, in headless mode, could not run `npm test -w server -- tests/products.test.ts` before this). Any shell operator (`; & | < > $ ( )` and backticks) is rejected, so commands cannot be chained or redirected, and `sed -i`, `git push`, `npm install`, `rm` are all refused. The unit tests include these cases.
 - It does not commit.
 - Known gap: the hooks run only after the project folder is trusted in Claude Code; if hooks are skipped the subagent still has `Write`/`Edit`, so review `git status` after it runs.
 

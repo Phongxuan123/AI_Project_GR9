@@ -57,8 +57,19 @@ test("non-file tools are not affected by the path modes", () => {
 });
 
 test("safe-bash: allows the test and read-only git commands", () => {
-  for (const c of ["npm test", "npm test -w server -- tests/us-05.test.ts", "npm run test:e2e", "git diff", "git log --oneline -5", "git status"]) {
-    assert.equal(decide("safe-bash", bash(c), root).allow, true, c);
+  for (const c of [
+    "npm test",
+    "npm test -w server -- tests/us-05.test.ts",
+    "npm run test:e2e",
+    "npx tsc --noEmit -p server",
+    "npx tsc --noEmit -p client",
+    "git diff",
+    "git log --oneline -5",
+    "git status",
+  ]) {
+    const r = decide("safe-bash", bash(c), root);
+    assert.equal(r.allow, true, c);
+    assert.equal(r.approve, true, c);
   }
 });
 
@@ -74,6 +85,10 @@ test("safe-bash: blocks anything else and every shell operator", () => {
     "npm test $(whoami)",
     "sed -i s/a/b/ server/src/app.ts",
     "node -e \"require('fs').writeFileSync('x','y')\"",
+    "npx tsc --noEmit -p server --outDir /etc",
+    "npx tsc --noEmit -p ../other",
+    "cd server; git diff",
+    "git restore server/tests/app.test.ts",
   ]) {
     assert.equal(decide("safe-bash", bash(c), root).allow, false, c);
   }
@@ -90,6 +105,21 @@ test("CLI: exit code 2 and a reason on stderr when blocked, 0 when allowed", () 
   assert.equal(blocked.status, 2);
   assert.match(blocked.stderr, /protected/);
   assert.equal(run(edit("/proj/server/src/app.ts")).status, 0);
+  // an allow-listed command is approved explicitly (JSON on stdout), a path edit gets no decision
+  assert.equal(run(edit("/proj/server/src/app.ts")).stdout, "");
+  const approved = spawnSync("node", [guardPath, "safe-bash"], {
+    input: JSON.stringify(bash("npm test -w server -- tests/a.test.ts")),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    encoding: "utf8",
+  });
+  assert.equal(approved.status, 0);
+  assert.equal(JSON.parse(approved.stdout).hookSpecificOutput.permissionDecision, "allow");
+  const refused = spawnSync("node", [guardPath, "safe-bash"], {
+    input: JSON.stringify(bash("sed -i s/a/b/ server/tests/a.test.ts")),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    encoding: "utf8",
+  });
+  assert.equal(refused.status, 2);
   const bad = spawnSync("node", [guardPath, "no-test-edits"], { input: "not json", encoding: "utf8" });
   assert.equal(bad.status, 2);
 });
