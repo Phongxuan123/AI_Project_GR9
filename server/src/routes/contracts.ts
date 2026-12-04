@@ -3,7 +3,7 @@ import type { Contract, Milestone } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { contractInputSchema, PAYMENT_TERMS } from "../schemas/contract";
 import type { PaymentTerms } from "../schemas/contract";
-import { buildMilestoneAmounts, confirmInputSchema, depositInputSchema } from "../schemas/milestones";
+import { buildMilestoneAmounts, confirmInputSchema, depositInputSchema, disputeInputSchema } from "../schemas/milestones";
 import { ALLOWED_TRANSITIONS, isContractStatus, statusInputSchema } from "../schemas/status";
 
 export const contractsRouter = Router();
@@ -39,6 +39,8 @@ function toResponse(c: ContractWithMilestones) {
       confirmedByEnterprise: m.confirmedByEnterprise,
       released: m.released,
       disputed: m.disputed,
+      disputeReason: m.disputeReason,
+      disputedBy: m.disputedBy,
     })),
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
@@ -296,4 +298,40 @@ contractsRouter.post("/:id/milestones/:milestoneId/release", (req, res, next) =>
     ]);
     await sendContract(res, contractId);
   }).catch(next);
+});
+
+// US-05: either side opens a dispute on an unreleased milestone; the money stays blocked.
+contractsRouter.post("/:id/milestones/:milestoneId/dispute", async (req, res) => {
+  const found = await findMilestone(req.params.id, req.params.milestoneId);
+  if ("error" in found) {
+    res.status(404).json({ error: found.error });
+    return;
+  }
+  const parsed = disputeInputSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+    return;
+  }
+  const { contract, milestone, contractId, milestoneId } = found;
+  if (contract.status !== "signed") {
+    res.status(400).json({ error: "Disputes can only be opened on a signed contract" });
+    return;
+  }
+  if (milestone.released) {
+    res.status(400).json({ error: "A released milestone cannot be disputed" });
+    return;
+  }
+  // One conditional UPDATE: of two parallel requests only one can win, and the first reason is kept.
+  const applied = await prisma.milestone.updateMany({
+    where: { id: milestoneId, released: false, disputed: false },
+    data: { disputed: true, disputeReason: parsed.data.reason, disputedBy: parsed.data.party },
+  });
+  if (applied.count === 0) {
+    const latest = await prisma.milestone.findUnique({ where: { id: milestoneId } });
+    res.status(400).json({
+      error: latest?.released ? "A released milestone cannot be disputed" : "Milestone is already disputed",
+    });
+    return;
+  }
+  await sendContract(res, contractId);
 });

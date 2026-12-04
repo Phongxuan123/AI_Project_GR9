@@ -35,6 +35,8 @@ model Milestone {
   confirmedByEnterprise Boolean  @default(false)
   released              Boolean  @default(false)
   disputed              Boolean  @default(false)
+  disputeReason         String? // set when the milestone is disputed (US-05)
+  disputedBy            String? // farmer | enterprise (validated by zod)
 
   @@unique([contractId, step])
 }
