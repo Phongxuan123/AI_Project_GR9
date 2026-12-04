@@ -16,5 +16,6 @@ jobs:
       - run: npm ci
       - run: npm run lint --if-present
       - run: npm test
+      - run: npm run test:hooks
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
