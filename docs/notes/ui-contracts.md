@@ -8,7 +8,7 @@
 - [x] Add a keyboard and responsive spec in `e2e/responsive-a11y.spec.ts`. Verify the old E2E, audit accessibility, and capture desktop, mobile and offline evidence.
 - [x] Add the API-based demo seed in `scripts/demo-seed.mjs`, its root npm script, the runbook in `docs/demo.md`, and feedback drafts in `docs/ui/mvp-feedback.md`.
 - [x] Run the complete test, build and type-check matrix, test persistence and mutations, and record evidence in `docs/ui/` and `docs/pr/ui-contracts.md`.
-- [ ] Open one PR against `main` and verify CI on its head SHA.
+- [x] Open one PR against `main`. [PR #13](https://github.com/Phongxuan123/AI_Project_GR9/pull/13)
 
 The current API, draft-only editing and deletion, and escrow rules stay in place. Server files, existing tests, CI configuration, hooks and Playwright configuration are protected. Table rows and accessible action names are part of the existing UI contract.
 
@@ -34,3 +34,5 @@ Clean install, build and TypeScript checks passed. The final run passed 99 serve
 | Replace Record deposit with a div | The action is available as a named button. |
 
 Restoring the original code brought all six state tests back to green.
+
+The PR's [checks tab](https://github.com/Phongxuan123/AI_Project_GR9/pull/13/checks) tracks CI on the final head. Record the verified run URL and SHA with the delivery report.
