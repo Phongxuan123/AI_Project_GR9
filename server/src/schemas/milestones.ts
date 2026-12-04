@@ -44,3 +44,16 @@ export const confirmInputSchema = z.object({
     }),
   }),
 });
+
+export const DISPUTE_REASON_MAX = 500;
+
+// US-05: who opens the dispute and why. The reason is declared first so that an empty
+// reason is always reported as "Reason is required", whatever else is wrong.
+export const disputeInputSchema = z.object({
+  reason: z
+    .string({ required_error: "Reason is required", invalid_type_error: "Reason is required" })
+    .trim()
+    .min(1, "Reason is required")
+    .max(DISPUTE_REASON_MAX, `Reason must be at most ${DISPUTE_REASON_MAX} characters`),
+  party: confirmInputSchema.shape.party,
+});
