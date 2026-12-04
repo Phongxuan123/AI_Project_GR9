@@ -11,7 +11,8 @@
     "build": "npm run build --workspaces",
     "test": "npm run test --workspaces --if-present",
     "test:e2e": "playwright test",
-    "test:hooks": "node --test .claude/hooks/guard.test.mjs"
+    "test:hooks": "node --test .claude/hooks/guard.test.mjs",
+    "demo:seed": "node scripts/demo-seed.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
