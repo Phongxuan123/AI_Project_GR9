@@ -1,3 +1,5 @@
+export type Party = "farmer" | "enterprise";
+
 export const PAYMENT_TERMS = ["50_50", "30_70", "100_delivery", "100_upfront"] as const;
 export type PaymentTerms = (typeof PAYMENT_TERMS)[number];
 
@@ -9,6 +11,8 @@ export interface Milestone {
   confirmedByEnterprise: boolean;
   released: boolean;
   disputed: boolean;
+  disputeReason?: string | null; // US-05
+  disputedBy?: Party | null;
 }
 
 export interface Contract {
@@ -95,8 +99,6 @@ export const updateContractStatus = (id: number, status: ContractStatus) =>
 export const depositToContract = (id: number, amount: number) =>
   request<Contract>(`${BASE}/${id}/deposit`, { method: "POST", body: JSON.stringify({ amount }) });
 
-export type Party = "farmer" | "enterprise";
-
 export const confirmMilestone = (contractId: number, milestoneId: number, party: Party) =>
   request<Contract>(`${BASE}/${contractId}/milestones/${milestoneId}/confirm`, {
     method: "POST",
@@ -105,3 +107,9 @@ export const confirmMilestone = (contractId: number, milestoneId: number, party:
 
 export const releaseMilestone = (contractId: number, milestoneId: number) =>
   request<Contract>(`${BASE}/${contractId}/milestones/${milestoneId}/release`, { method: "POST" });
+
+export const disputeMilestone = (contractId: number, milestoneId: number, party: Party, reason: string) =>
+  request<Contract>(`${BASE}/${contractId}/milestones/${milestoneId}/dispute`, {
+    method: "POST",
+    body: JSON.stringify({ party, reason }),
+  });

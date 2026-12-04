@@ -6,13 +6,14 @@ import {
   deleteContract,
   confirmMilestone,
   depositToContract,
+  disputeMilestone,
   NEXT_STATUSES,
   listContracts,
   releaseMilestone,
   updateContract,
   updateContractStatus,
 } from "../api/contracts";
-import type { Contract, ContractInput, ContractStatus, PaymentTerms } from "../api/contracts";
+import type { Contract, ContractInput, ContractStatus, Party, PaymentTerms } from "../api/contracts";
 
 interface FormState {
   productName: string;
@@ -116,6 +117,8 @@ export function ContractsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [depositInputs, setDepositInputs] = useState<Record<number, string>>({});
+  // US-05: the dispute form is open for one milestone at a time.
+  const [dispute, setDispute] = useState<{ milestoneId: number; party: Party; reason: string; error: string | null } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -224,6 +227,17 @@ export function ContractsPage() {
     }
     await load();
     setListError(errorMessage);
+  }
+
+  async function onSubmitDispute(c: Contract) {
+    if (!dispute) return;
+    if (dispute.reason.trim() === "") {
+      setDispute({ ...dispute, error: "Reason is required" }); // no request is sent
+      return;
+    }
+    const { milestoneId, party, reason } = dispute;
+    await onMilestoneAction(() => disputeMilestone(c.id, milestoneId, party, reason.trim()), "Failed to open dispute");
+    setDispute(null);
   }
 
   function renderInput(key: FieldKey, type: "text" | "number" | "date", extra?: object) {
@@ -367,6 +381,12 @@ export function ContractsPage() {
                             <li key={m.id}>
                               Milestone {m.step}: {vnd.format(m.amount)} VND
                               {m.released ? " (released)" : m.disputed ? " (disputed)" : ""}
+                              {m.disputed && !m.released && (
+                                <span className="dispute-note">
+                                  {" "}
+                                  – disputed by {m.disputedBy ?? "a party"}: {m.disputeReason}
+                                </span>
+                              )}
                               {c.status === "signed" && !m.released && (
                                 <span className="row-actions">
                                   {(["farmer", "enterprise"] as const).map((party) => {
@@ -392,19 +412,64 @@ export function ContractsPage() {
                                       </button>
                                     );
                                   })}
-                                  <button
-                                    type="button"
-                                    aria-label={`Release milestone ${m.step}`}
-                                    onClick={() =>
-                                      void onMilestoneAction(
-                                        () => releaseMilestone(c.id, m.id),
-                                        "Failed to release milestone",
-                                      )
-                                    }
-                                  >
-                                    Release
-                                  </button>
+                                  {!m.disputed && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        aria-label={`Release milestone ${m.step}`}
+                                        onClick={() =>
+                                          void onMilestoneAction(
+                                            () => releaseMilestone(c.id, m.id),
+                                            "Failed to release milestone",
+                                          )
+                                        }
+                                      >
+                                        Release
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="danger"
+                                        aria-label={`Dispute milestone ${m.step}`}
+                                        onClick={() =>
+                                          setDispute({ milestoneId: m.id, party: "farmer", reason: "", error: null })
+                                        }
+                                      >
+                                        Dispute
+                                      </button>
+                                    </>
+                                  )}
                                 </span>
+                              )}
+                              {c.status === "signed" && !m.released && !m.disputed && dispute?.milestoneId === m.id && (
+                                <div className="actions">
+                                  <label>
+                                    <span>Dispute opened by</span>
+                                    <select
+                                      value={dispute.party}
+                                      onChange={(e) => setDispute({ ...dispute, party: e.target.value as Party })}
+                                    >
+                                      <option value="farmer">farmer</option>
+                                      <option value="enterprise">enterprise</option>
+                                    </select>
+                                  </label>
+                                  <label>
+                                    <span>Dispute reason for milestone {m.step}</span>
+                                    <input
+                                      type="text"
+                                      maxLength={500}
+                                      value={dispute.reason}
+                                      onChange={(e) => setDispute({ ...dispute, reason: e.target.value, error: null })}
+                                      aria-invalid={dispute.error ? true : undefined}
+                                    />
+                                  </label>
+                                  {dispute.error && <span className="field-error">{dispute.error}</span>}
+                                  <button type="button" className="danger" onClick={() => void onSubmitDispute(c)}>
+                                    Submit dispute
+                                  </button>
+                                  <button type="button" className="secondary" onClick={() => setDispute(null)}>
+                                    Cancel dispute
+                                  </button>
+                                </div>
                               )}
                             </li>
                           ))}
