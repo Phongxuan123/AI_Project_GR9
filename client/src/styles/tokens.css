@@ -1,0 +1,41 @@
+:root {
+  --color-primary: #0f766e;
+  --color-primary-hover: #115e59;
+  --color-accent: #f59e0b;
+  --color-gray-50: #f9fafb;
+  --color-gray-200: #e5e7eb;
+  --color-gray-500: #6b7280;
+  --color-gray-900: #111827;
+  --color-danger: #b91c1c;
+  --color-surface: #ffffff;
+  --color-mint: #e0f2ed;
+  --color-rose: #fee2e2;
+  --color-control: #8b929e;
+  --font-size-h1: 1.75rem;
+  --font-size-h2: 1.25rem;
+  --font-size-body: 1rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --color-brand: var(--color-primary);
+  --color-brand-hover: var(--color-primary-hover);
+  --color-highlight: var(--color-accent);
+  --color-paper: var(--color-surface);
+  --color-ink: var(--color-gray-900);
+  --color-muted: var(--color-gray-500);
+  --color-line: var(--color-gray-200);
+  --color-canvas: var(--color-gray-50);
+  --color-brand-light: var(--color-mint);
+  --text-heading: var(--font-size-h1);
+  --text-subheading: var(--font-size-h2);
+  --text-copy: var(--font-size-body);
+  --spacing: var(--space-1);
+  --radius-panel: var(--radius);
+}
