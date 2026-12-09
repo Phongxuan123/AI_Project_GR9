@@ -17,8 +17,7 @@ const requiredString = (label: string, maxLength = MAX_CONTRACT_NAME_LENGTH) =>
     emptyToUndefined,
     z
       .string({
-        required_error: `${label} is required`,
-        invalid_type_error: `${label} must be text`,
+        error: ({ input }) => input === undefined ? `${label} is required` : `${label} must be text`,
       })
       .trim()
       .min(1, `${label} is required`)
@@ -30,10 +29,8 @@ const positiveNumber = (label: string) =>
     emptyToUndefined,
     z
       .number({
-        required_error: `${label} is required`,
-        invalid_type_error: `${label} must be a number`,
+        error: ({ input }) => input === undefined ? `${label} is required` : `${label} must be a number`,
       })
-      .finite(`${label} must be a number`)
       .gt(0, `${label} must be greater than 0`)
       .max(MAX_CONTRACT_QUANTITY, `${label} is outside the supported range`),
   );
@@ -42,8 +39,7 @@ const pricePerUnit = z.preprocess(
   emptyToUndefined,
   z
     .number({
-      required_error: "Price per unit is required",
-      invalid_type_error: "Price per unit must be a number",
+      error: ({ input }) => input === undefined ? "Price per unit is required" : "Price per unit must be a number",
     })
     .int("Price per unit must be a whole number of VND")
     .gt(0, "Price per unit must be greater than 0")
@@ -54,8 +50,7 @@ const deliveryDate = z.preprocess(
   emptyToUndefined,
   z
     .string({
-      required_error: "Delivery date is required",
-      invalid_type_error: "Delivery date must be a date (YYYY-MM-DD)",
+      error: ({ input }) => input === undefined ? "Delivery date is required" : "Delivery date must be a date (YYYY-MM-DD)",
     })
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Delivery date must be a date (YYYY-MM-DD)")
     .refine((s) => {
@@ -67,12 +62,9 @@ const deliveryDate = z.preprocess(
 const paymentTerms = z.preprocess(
   emptyToUndefined,
   z.enum(PAYMENT_TERMS, {
-    errorMap: (_issue, ctx) => ({
-      message:
-        ctx.data === undefined
-          ? "Payment terms is required"
-          : `Payment terms must be one of: ${PAYMENT_TERMS.join(", ")}`,
-    }),
+    error: ({ input }) => input === undefined
+      ? "Payment terms is required"
+      : `Payment terms must be one of: ${PAYMENT_TERMS.join(", ")}`,
   }),
 );
 
