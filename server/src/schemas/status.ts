@@ -24,11 +24,8 @@ export function isContractStatus(value: string): value is ContractStatus {
 
 export const statusInputSchema = z.object({
   status: z.enum(CONTRACT_STATUSES, {
-    errorMap: (_issue, ctx) => ({
-      message:
-        ctx.data === undefined
-          ? "Status is required"
-          : `Status must be one of: ${CONTRACT_STATUSES.join(", ")}`,
-    }),
+    error: ({ input }) => input === undefined
+      ? "Status is required"
+      : `Status must be one of: ${CONTRACT_STATUSES.join(", ")}`,
   }),
 });
