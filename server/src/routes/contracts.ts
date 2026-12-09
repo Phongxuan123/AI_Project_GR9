@@ -265,12 +265,18 @@ contractsRouter.post("/:id/milestones/:milestoneId/confirm", async (req, res) =>
     res.status(400).json({ error: "Milestones can only be confirmed on a signed contract" });
     return;
   }
-  await prisma.milestone.update({
-    where: { id: found.milestoneId },
+  const applied = await prisma.milestone.updateMany({
+    where: { id: found.milestoneId, contractId: found.contractId, contract: { status: "signed" } },
     data: parsed.data.party === "farmer" ? { confirmedByFarmer: true } : { confirmedByEnterprise: true },
   });
+  if (applied.count === 0) {
+    res.status(409).json({ error: "Escrow state changed; refresh the contract and try again" });
+    return;
+  }
   await sendContract(res, found.contractId);
 });
+
+class EscrowStateChanged extends Error {}
 
 // SQLite has one writer and one connection, so concurrent interactive transactions queue up and time out.
 // Release requests are therefore run one after another inside this single server process
@@ -301,11 +307,33 @@ contractsRouter.post("/:id/milestones/:milestoneId/release", (req, res, next) =>
     if (contract.depositedAmount - contract.releasedAmount < milestone.amount) {
       return reject("Deposited amount is not enough to release this milestone");
     }
-    // The milestone flag and the contract's released amount change together or not at all.
-    await prisma.$transaction([
-      prisma.milestone.update({ where: { id: milestoneId }, data: { released: true } }),
-      prisma.contract.update({ where: { id: contractId }, data: { releasedAmount: { increment: milestone.amount } } }),
-    ]);
+    // Recheck the release predicates at the writes. A stale balance must roll back the milestone change.
+    const applied = await prisma.$transaction(async (tx) => {
+      const marked = await tx.milestone.updateMany({
+        where: {
+          id: milestoneId, contractId, released: false, disputed: false,
+          confirmedByFarmer: true, confirmedByEnterprise: true, contract: { status: "signed" },
+        },
+        data: { released: true },
+      });
+      if (marked.count === 0) return false;
+      const escrow = await tx.contract.updateMany({
+        where: {
+          id: contractId, status: "signed", releasedAmount: contract.releasedAmount,
+          depositedAmount: { gte: contract.releasedAmount + milestone.amount },
+        },
+        data: { releasedAmount: { increment: milestone.amount } },
+      });
+      if (escrow.count === 0) throw new EscrowStateChanged();
+      return true;
+    }).catch((error: unknown) => {
+      if (error instanceof EscrowStateChanged) return false;
+      throw error;
+    });
+    if (!applied) {
+      res.status(409).json({ error: "Escrow state changed; refresh the contract and try again" });
+      return;
+    }
     await sendContract(res, contractId);
   }).catch(next);
 });
@@ -333,14 +361,18 @@ contractsRouter.post("/:id/milestones/:milestoneId/dispute", async (req, res) =>
   }
   // One conditional UPDATE: of two parallel requests only one can win, and the first reason is kept.
   const applied = await prisma.milestone.updateMany({
-    where: { id: milestoneId, released: false, disputed: false },
+    where: { id: milestoneId, contractId, released: false, disputed: false, contract: { status: "signed" } },
     data: { disputed: true, disputeReason: parsed.data.reason, disputedBy: parsed.data.party },
   });
   if (applied.count === 0) {
     const latest = await prisma.milestone.findUnique({ where: { id: milestoneId } });
-    res.status(400).json({
-      error: latest?.released ? "A released milestone cannot be disputed" : "Milestone is already disputed",
-    });
+    if (latest?.released || latest?.disputed) {
+      res.status(400).json({
+        error: latest.released ? "A released milestone cannot be disputed" : "Milestone is already disputed",
+      });
+    } else {
+      res.status(409).json({ error: "Escrow state changed; refresh the contract and try again" });
+    }
     return;
   }
   await sendContract(res, contractId);
