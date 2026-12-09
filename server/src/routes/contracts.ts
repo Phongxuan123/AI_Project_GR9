@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Contract, Milestone } from "@prisma/client";
 import { prisma } from "../lib/prisma";
+import { canStoreContractTotal, contractTotalVnd, CONTRACT_TOTAL_ERROR } from "../lib/money";
 import { contractInputSchema, PAYMENT_TERMS } from "../schemas/contract";
 import type { PaymentTerms } from "../schemas/contract";
 import { buildMilestoneAmounts, confirmInputSchema, depositInputSchema, disputeInputSchema } from "../schemas/milestones";
@@ -13,7 +14,7 @@ type ContractWithMilestones = Contract & { milestones: Milestone[] };
 const withMilestones = { milestones: { orderBy: { step: "asc" } } } as const;
 
 function totalValueOf(c: Contract) {
-  return Math.round(c.quantity * c.pricePerUnit);
+  return contractTotalVnd(c.quantity, c.pricePerUnit);
 }
 
 function toResponse(c: ContractWithMilestones) {
@@ -165,7 +166,12 @@ contractsRouter.patch("/:id/status", async (req, res) => {
       res.status(400).json({ error: "Contract has invalid payment terms" });
       return;
     }
-    const amounts = buildMilestoneAmounts(terms, totalValueOf(existing));
+    const total = totalValueOf(existing);
+    if (!canStoreContractTotal(total)) {
+      res.status(400).json({ error: CONTRACT_TOTAL_ERROR });
+      return;
+    }
+    const amounts = buildMilestoneAmounts(terms, total);
     const signed = await prisma.$transaction(async (tx) => {
       await tx.milestone.createMany({
         data: amounts.map((amount, i) => ({ contractId: existing.id, step: i + 1, amount })),
@@ -201,6 +207,10 @@ contractsRouter.post("/:id/deposit", async (req, res) => {
     return;
   }
   const total = totalValueOf(existing);
+  if (!canStoreContractTotal(total)) {
+    res.status(400).json({ error: CONTRACT_TOTAL_ERROR });
+    return;
+  }
   if (existing.depositedAmount + parsed.data.amount > total) {
     res.status(400).json({ error: `Deposit would exceed the total value (${total})` });
     return;

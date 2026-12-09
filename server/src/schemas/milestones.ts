@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PaymentTerms } from "./contract";
+import { MAX_STORED_VND } from "../lib/money";
 
 // Percent of the total for the FIRST milestone; the last one takes the remainder
 // so the amounts always add up to the total value.
@@ -26,7 +27,8 @@ export const depositInputSchema = z.object({
         invalid_type_error: "Amount must be a number",
       })
       .int("Amount must be a whole number of VND")
-      .gt(0, "Amount must be greater than 0"),
+      .gt(0, "Amount must be greater than 0")
+      .max(MAX_STORED_VND, "Amount is outside the supported VND range"),
   ),
 });
 
