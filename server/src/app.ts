@@ -15,7 +15,7 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/contracts", contractsRouter);
 
@@ -23,13 +23,26 @@ app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
-// Malformed JSON bodies are client errors (400); anything else is a server error.
+const requestErrorMessages: Partial<Record<number, string>> = {
+  400: "Invalid JSON body",
+  413: "Request body is too large",
+  415: "Unsupported request format",
+};
+
+// Preserve parser client errors while keeping request and database details out of logs and responses.
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  const status = (err as { status?: number } | null)?.status;
-  if (status === 400) {
-    res.status(400).json({ error: "Invalid JSON body" });
+  if (res.headersSent) {
+    res.destroy();
     return;
   }
-  console.error(err);
+  const status = typeof err === "object" && err !== null && "status" in err ? err.status : undefined;
+  if (typeof status === "number") {
+    const message = requestErrorMessages[status];
+    if (message) {
+      res.status(status).json({ error: message });
+      return;
+    }
+  }
+  console.error("Unhandled API error");
   res.status(500).json({ error: "Internal server error" });
 });
