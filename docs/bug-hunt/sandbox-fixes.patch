@@ -1,0 +1,199 @@
+diff --git a/client/src/components/contract-form.tsx b/client/src/components/contract-form.tsx
+index cbb40c6..c8ced9c 100644
+--- a/client/src/components/contract-form.tsx
++++ b/client/src/components/contract-form.tsx
+@@ -25,7 +25,7 @@ export const EMPTY_FORM: FormState = {
+ 
+ export const PAYMENT_TERMS_LABELS: Record<PaymentTerms, string> = {
+   "50_50": "50% / 50%",
+-  "30_70": "70% / 30%",
++  "30_70": "30% / 70%",
+   "100_delivery": "100% on delivery",
+   "100_upfront": "100% upfront",
+ };
+diff --git a/client/src/pages/bh2-delete-edited-contract.test.tsx b/client/src/pages/bh2-delete-edited-contract.test.tsx
+new file mode 100644
+index 0000000..4909bc1
+--- /dev/null
++++ b/client/src/pages/bh2-delete-edited-contract.test.tsx
+@@ -0,0 +1,37 @@
++import { render, screen } from "@testing-library/react";
++import userEvent from "@testing-library/user-event";
++import { afterEach, expect, it, vi } from "vitest";
++import type { Contract } from "../api/contracts";
++import { ContractsPage } from "./contracts-page";
++
++afterEach(() => {
++  vi.restoreAllMocks();
++  vi.unstubAllGlobals();
++});
++
++it("returns to the create form after deleting the draft currently being edited", async () => {
++  const draft: Contract = {
++    id: 12, productName: "Brown rice", quantity: 20, unit: "kg", pricePerUnit: 30_000,
++    deliveryDate: "2027-01-12", farmerName: "Farmer A", enterpriseName: "Buyer B",
++    paymentTerms: "50_50", status: "draft", totalValue: 600_000, depositedAmount: 0,
++    releasedAmount: 0, milestones: [], createdAt: "", updatedAt: "",
++  };
++  let rows = [draft];
++  vi.spyOn(window, "confirm").mockReturnValue(true);
++  vi.stubGlobal("fetch", vi.fn(async (_url, options?: RequestInit) => {
++    if (options?.method === "DELETE") {
++      rows = [];
++      return new Response(null, { status: 204 });
++    }
++    return Response.json(rows);
++  }));
++
++  render(<ContractsPage />);
++  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
++  expect(screen.getByRole("heading", { name: "Edit contract #12" })).toBeVisible();
++  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
++  await screen.findByText("No contracts yet.");
++  expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
++  expect(screen.getByRole("button", { name: "Create contract" })).toBeVisible();
++  expect(screen.getByLabelText("Product name")).toHaveValue("");
++});
+diff --git a/client/src/pages/bh3-payment-label.test.tsx b/client/src/pages/bh3-payment-label.test.tsx
+new file mode 100644
+index 0000000..75a2ffa
+--- /dev/null
++++ b/client/src/pages/bh3-payment-label.test.tsx
+@@ -0,0 +1,17 @@
++import { render, screen } from "@testing-library/react";
++import userEvent from "@testing-library/user-event";
++import { afterEach, expect, it, vi } from "vitest";
++import { ContractsPage } from "./contracts-page";
++
++afterEach(() => vi.unstubAllGlobals());
++
++it("labels the 30_70 selection with the first installment first", async () => {
++  vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
++  render(<ContractsPage />);
++  await screen.findByText("No contracts yet.");
++
++  const terms = screen.getByLabelText("Payment terms");
++  await userEvent.selectOptions(terms, "30_70");
++  expect(terms).toHaveValue("30_70");
++  expect(terms).toHaveDisplayValue("30% / 70% (30_70)");
++});
+diff --git a/client/src/pages/contracts-page.tsx b/client/src/pages/contracts-page.tsx
+index f5f9894..ebe0246 100644
+--- a/client/src/pages/contracts-page.tsx
++++ b/client/src/pages/contracts-page.tsx
+@@ -119,6 +119,7 @@ export function ContractsPage() {
+     if (!window.confirm(`Delete contract "${contract.productName}" (#${contract.id})?`)) return;
+     void changeContract(async () => {
+       await deleteContract(contract.id);
++      if (editingId === contract.id) resetForm();
+     }, "Failed to delete contract");
+   }
+ 
+diff --git a/server/src/routes/contracts.ts b/server/src/routes/contracts.ts
+index f8cf0d6..d4fd156 100644
+--- a/server/src/routes/contracts.ts
++++ b/server/src/routes/contracts.ts
+@@ -66,7 +66,6 @@ function parseBody(body: unknown) {
+ 
+ contractsRouter.get("/", async (_req, res) => {
+   const contracts = await prisma.contract.findMany({
+-    where: { status: { not: "cancelled" } },
+     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+     include: withMilestones,
+   });
+diff --git a/server/src/schemas/contract.ts b/server/src/schemas/contract.ts
+index 5ad053a..42904bc 100644
+--- a/server/src/schemas/contract.ts
++++ b/server/src/schemas/contract.ts
+@@ -53,7 +53,10 @@ const deliveryDate = z.preprocess(
+       error: ({ input }) => input === undefined ? "Delivery date is required" : "Delivery date must be a date (YYYY-MM-DD)",
+     })
+     .regex(/^\d{4}-\d{2}-\d{2}$/, "Delivery date must be a date (YYYY-MM-DD)")
+-    .refine((s) => !Number.isNaN(new Date(`${s}T00:00:00.000Z`).getTime()), "Delivery date must be a valid date"),
++    .refine((value) => {
++      const parsed = new Date(`${value}T00:00:00.000Z`);
++      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
++    }, "Delivery date must be a valid date"),
+ );
+ 
+ const paymentTerms = z.preprocess(
+diff --git a/server/src/schemas/milestones.ts b/server/src/schemas/milestones.ts
+index dea857a..d3c7883 100644
+--- a/server/src/schemas/milestones.ts
++++ b/server/src/schemas/milestones.ts
+@@ -50,6 +50,6 @@ export const disputeInputSchema = z.object({
+     .string({ error: "Reason is required" })
+     .trim()
+     .min(1, "Reason is required")
+-    .refine((value) => Buffer.byteLength(value, "utf8") <= DISPUTE_REASON_MAX, `Reason must be at most ${DISPUTE_REASON_MAX} characters`),
++    .max(DISPUTE_REASON_MAX, `Reason must be at most ${DISPUTE_REASON_MAX} characters`),
+   party: confirmInputSchema.shape.party,
+ });
+diff --git a/server/tests/bh1-dispute-reason.test.ts b/server/tests/bh1-dispute-reason.test.ts
+new file mode 100644
+index 0000000..16182d0
+--- /dev/null
++++ b/server/tests/bh1-dispute-reason.test.ts
+@@ -0,0 +1,13 @@
++import request from "supertest";
++import { expect, it } from "vitest";
++import { app } from "../src/app";
++import { createSignedContract } from "./helpers";
++
++it.each([200, 500])("accepts a Vietnamese reason of %i characters", async (length) => {
++  const contract = await createSignedContract();
++  const reason = "ệ".repeat(length);
++  const response = await request(app).post(`/api/contracts/${contract.id}/milestones/${contract.milestones[0].id}/dispute`)
++    .send({ party: "farmer", reason });
++  expect(response.body).toMatchObject({ milestones: [{ disputeReason: reason }, {}] });
++  expect(response.status).toBe(200);
++});
+diff --git a/server/tests/bh4-calendar-date.test.ts b/server/tests/bh4-calendar-date.test.ts
+new file mode 100644
+index 0000000..9d905e0
+--- /dev/null
++++ b/server/tests/bh4-calendar-date.test.ts
+@@ -0,0 +1,18 @@
++import request from "supertest";
++import { expect, it } from "vitest";
++import { app } from "../src/app";
++import { validContract } from "./helpers";
++
++it.each(["2026-02-31", "2026-04-31"])("rejects the impossible calendar date %s", async (deliveryDate) => {
++  const response = await request(app).post("/api/contracts").send({ ...validContract, deliveryDate });
++  expect(response.body).toEqual({ error: "Delivery date must be a valid date" });
++  expect(response.status).toBe(400);
++  const list = await request(app).get("/api/contracts").expect(200);
++  expect(list.body).toEqual([]);
++});
++
++it("keeps a valid leap day as entered", async () => {
++  const deliveryDate = "2028-02-29";
++  const response = await request(app).post("/api/contracts").send({ ...validContract, deliveryDate }).expect(201);
++  expect(response.body.deliveryDate).toBe(deliveryDate);
++});
+diff --git a/server/tests/bh5-cancelled-list.test.ts b/server/tests/bh5-cancelled-list.test.ts
+new file mode 100644
+index 0000000..3405e56
+--- /dev/null
++++ b/server/tests/bh5-cancelled-list.test.ts
+@@ -0,0 +1,19 @@
++import request from "supertest";
++import { expect, it } from "vitest";
++import { app } from "../src/app";
++import { createContract, setStatus } from "./helpers";
++
++it("includes cancelled and active contracts in the collection", async () => {
++  const cancelled = await createContract();
++  const draft = await createContract({ productName: "Brown rice" });
++  const transition = await setStatus(cancelled.id, "cancelled");
++  expect(transition.status).toBe(200);
++  const detail = await request(app).get(`/api/contracts/${cancelled.id}`).expect(200);
++  expect(detail.body).toMatchObject({ id: cancelled.id, status: "cancelled" });
++
++  const list = await request(app).get("/api/contracts").expect(200);
++  expect(list.body).toEqual(expect.arrayContaining([
++    expect.objectContaining({ id: cancelled.id, status: "cancelled" }),
++    expect.objectContaining({ id: draft.id, status: "draft" }),
++  ]));
++});
