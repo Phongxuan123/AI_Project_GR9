@@ -4,6 +4,17 @@ import { contractsRouter } from "./routes/contracts";
 
 export const app = express();
 
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "Referrer-Policy": "no-referrer",
+  });
+  next();
+});
+
 app.use(express.json());
 
 app.use("/api/contracts", contractsRouter);
