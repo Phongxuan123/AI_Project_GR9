@@ -112,6 +112,12 @@ The before/after Semgrep comparison found both mutable-action reports removed an
 
 The original files were restored after each case, and all 19 new tests passed again. Dependency evidence uses the before and after audits and a clean install. Existing test sources were preserved.
 
+## CI evidence
+
+[PR #14](https://github.com/Phongxuan123/AI_Project_GR9/pull/14) ran both jobs at `8f67f9780c79cd4ffbfd3ade44bf8f71c4150d9e`. Both passed. The GitHub Semgrep log records 261 rules, 108 targets and zero findings. The test job ran the blocking high-severity audit and all E2E specs. [CI run 48244375436](https://github.com/Phongxuan123/AI_Project_GR9/actions/runs/48244375436)
+
+The GitHub branch protection API listed `test` as the only required check on `main`. The [checks tab](https://github.com/Phongxuan123/AI_Project_GR9/pull/14/checks) tracks the run produced by this documentation commit.
+
 ## Prompt injection
 
 This is a project analysis. Text may reach an agent through issue comments, browser pages observed through Playwright MCP, package READMEs, uploaded files, command output and saved contract text. The existing `safe-bash` allow-list and `no-test-edits` hook limit particular Claude Code tool calls. Permission prompts add a review point for actions outside those rules. Pattern matching has limited scope. Allowed scripts can run other code, and these hooks depend on the project and tool context.

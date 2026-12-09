@@ -7,7 +7,9 @@
 - [x] Add regression tests before fixes for action pins, bounded inputs, API headers, the error boundary and escrow writes.
 - [x] Resolve patched dependency versions, add the security CI job and document agent security rules.
 - [x] Run independent checks and record the evidence.
-- [ ] Open one PR and verify both jobs on the final SHA.
+- [x] Open [PR #14](https://github.com/Phongxuan123/AI_Project_GR9/pull/14). Both jobs passed before the delivery report link was committed.
+
+The delivery handoff records the final head and its verification run.
 
 The lab uses defensive source review, configuration assertions, bounded schema tests and ordinary API responses to verify the changes. Access control remains a known constraint of the simulated v1 workflow.
 
