@@ -4,6 +4,19 @@ A web app for creating and managing guaranteed-purchase (bao tiêu) contracts fo
 
 Stack: React + Vite + TypeScript (`client/`), Node.js + Express + TypeScript (`server/`), Prisma + PostgreSQL, zod. npm workspaces monorepo.
 
+## Live
+
+| What | URL |
+|---|---|
+| Frontend (Vercel) | https://preonic-kappa.vercel.app |
+| Backend API (Render) | https://preonic-api.onrender.com |
+| Health check | https://preonic-api.onrender.com/health |
+| Database | Neon PostgreSQL (private) |
+
+The backend runs on a free Render instance and sleeps when idle. The first request after a pause can take 30–60 seconds. `/health` answers `{"status":"ok","db":"ok"}` when the API can reach the database. Each request is logged as one JSON line in Render Logs, see [the log viewer screenshot](docs/img/render-logs.jpg). Operations steps are in the [runbook](docs/runbook.md) and the incident drill is in the [postmortem](docs/postmortem-drill.md). Presentation: [docs/demo-day.pdf](docs/demo-day.pdf).
+
+Open bugs: the GitHub issue list is empty. Known findings are triaged in [security-report.md](docs/security-report.md), [bug-hunt.md](docs/bug-hunt.md) and the action items of the [postmortem](docs/postmortem-drill.md).
+
 ## Prerequisites
 
 - Node.js 24.15+ (24 LTS) and npm

@@ -1,0 +1,22 @@
+drill log (UTC)
+F3 CORS wrong: inject (save+deploy clicked) 2026-12-14T10:31:06Z
+F3 symptom confirmed (browser blocked, server still 200) 2026-12-14T10:32:18Z
+F3 CORS wrong: REAL inject (value verified in field, save+deploy) 2026-12-14T10:33:05Z  [note: first attempt at 10:31:06Z did not change the value; redeploy only]
+F3 detected: browser fetch from Vercel origin fails (TypeError Failed to fetch) while server logs show 200; UI still showed old list from HTTP cache (misleading) 2026-12-14T10:34:44Z
+F3 mitigation: CORS_ORIGIN restored, save+deploy 2026-12-14T10:35:10Z
+F3 recovered: health 200 + browser fetch from Vercel OK 2026-12-14T10:36:42Z
+F2 missing env var (CORS_ORIGIN deleted): inject, save+deploy 2026-12-14T10:36:57Z
+F2 detected: deploy failed in 46s, log 'Invalid or missing environment variables: CORS_ORIGIN. See .env.example.' (names only); previous instance kept answering /health 200 2026-12-14T10:38:11Z
+F2 mitigation: CORS_ORIGIN re-added, save+deploy 2026-12-14T10:38:37Z
+F2 recovered: deploy live, health 200 + /api/contracts 200 2026-12-14T10:40:12Z
+F4 schema/migration mismatch: inject (table Milestone renamed in Neon) 2026-12-14T10:40:45Z
+F4 detected: /health 200 ok but GET /api/contracts 500 {error:Internal error, requestId}; log by requestId shows PrismaClientKnownRequestError P2021 table public.Milestone does not exist 2026-12-14T10:41:22Z
+F4 mitigation + recovery check (table renamed back in Neon SQL editor) 2026-12-14T10:41:39Z
+F4 recovered check 2026-12-14T10:41:47Z
+F4 real recovery: table renamed back (first attempt at 10:41:39Z had not executed; re-run succeeded), contracts API check 2026-12-14T10:42:35Z
+F1 wrong DATABASE_URL (extra char appended to end -> invalid sslmode value): inject, save+deploy 2026-12-14T10:43:16Z
+F1 (attempt 2) wrong DATABASE_URL (char inserted in username): inject, save+deploy 2026-12-14T10:45:25Z  [attempt 1 at 10:43:16Z, char appended at end, had no effect: deploy live, health ok]
+F1 detected: deploy failed after ~25s, previous instance kept serving /health 200 2026-12-14T10:46:10Z
+F1 failure at build step: 'Exited with status 1 while building your code' (prisma migrate deploy cannot authenticate) 2026-12-14T10:46:36Z
+F1 mitigation: DATABASE_URL restored to original shape (username and sslmode), save+deploy 2026-12-14T10:47:13Z
+F1 recovered: Render event 'Deploy live' 17:48 ICT (10:48 UTC) ; health 200, contracts 200. DRILL COMPLETE 2026-12-14T10:49:28Z
