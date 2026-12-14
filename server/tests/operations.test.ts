@@ -2,7 +2,7 @@ import request from "supertest";
 import { expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/lib/prisma";
-import { requestId } from "../src/logger";
+import { makeLogger, requestId } from "../src/logger";
 
 function capture() {
   const lines: string[] = [];
@@ -80,4 +80,16 @@ it("answers allowed JSON preflight requests", async () => {
     expect.arrayContaining(["PUT", "PATCH", "DELETE"]));
   expect(response.headers["access-control-allow-headers"]).toMatch(/content-type/i);
   expect(response.headers["x-request-id"]).toMatch(uuid);
+});
+
+it("redacts credentials from structured fields and HTTP headers", () => {
+  const lines: string[] = [];
+  const log = makeLogger({ write: line => { lines.push(line); } });
+  log.info({
+    password: "hidden-password", user: { token: "hidden-token" }, DATABASE_URL: "hidden-db",
+    req: { headers: { authorization: "hidden-auth", cookie: "hidden-cookie" } },
+    res: { headers: { "set-cookie": "hidden-session" } },
+  });
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).not.toContain("hidden-");
 });
