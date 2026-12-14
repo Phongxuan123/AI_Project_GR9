@@ -9,7 +9,7 @@ Spec: `docs/PRD.md` (user stories US-01..US-05 are Must). Problem statement: `do
 - CI security (Lab 07): Semgrep Community Edition in the `security` job and npm audit in the `test` job.
 - `client/`: React + Vite + TypeScript + Tailwind CSS v4 via `@tailwindcss/vite`
 - `server/`: Node.js + Express + TypeScript
-- Database: Prisma ORM + SQLite (file `server/prisma/dev.db`). PostgreSQL in Session 9.
+- Database: Prisma ORM + PostgreSQL 16. Server logging uses pino and pino-http with pino-pretty in development. CORS uses cors. For Lab 09, sanitized error stacks are required in server logs only.
 - Validation: zod (server side, in `server/src/schemas/`)
 - Monorepo: npm workspaces (`client`, `server`)
 - Allowed helper packages (explained and approved): `concurrently` (run client and server together), `tsx` (run TypeScript on the server), plus `tailwindcss` and `@tailwindcss/vite` for the client (Lab 06). Test tools (Lab 04): `vitest`, `supertest`, `@testing-library/*`, `jsdom`, `@playwright/test`. Nothing else without asking.
@@ -18,7 +18,7 @@ Spec: `docs/PRD.md` (user stories US-01..US-05 are Must). Problem statement: `do
 
 - Security scan: `semgrep scan --config auto --error`
 - Dependency audit: `npm audit --workspaces --audit-level=high`
-- Install:        `npm install`  (then copy `.env.example` to `server/.env` once)
+- Install:        npm ci after setting the shell variables in README
 - Dev (both):     `npm run dev`          (client http://localhost:5173, API http://localhost:3000)
 - Dev server:     `npm run dev -w server`
 - Dev client:     `npm run dev -w client`
@@ -27,8 +27,8 @@ Spec: `docs/PRD.md` (user stories US-01..US-05 are Must). Problem statement: `do
 - Prisma client:  `cd server && npx prisma generate`  (stop the dev server first on Windows, or it fails with EPERM)
 - Build:          `npm run build`
 - Lint:           not set up yet
-- Test (unit + API): `npm test`   (server: Vitest + Supertest on a separate SQLite file `server/prisma/test.db`; client: Vitest + Testing Library + jsdom)
-- Test (E2E):     `npm run test:e2e`  (Playwright in `e2e/`; starts both dev servers itself on `server/prisma/e2e.db`; first time: `npx playwright install chromium`)
+- Test (unit + API): `npm test`   (server: Vitest + Supertest on PostgreSQL app_test; client: Vitest + Testing Library + jsdom)
+- Test (E2E):     `npm run test:e2e`  (Playwright in `e2e/`; starts both dev servers itself on PostgreSQL app_e2e; first time: `npx playwright install chromium`)
 - One server test file: `npm test -w server -- tests/<file>.test.ts`
 
 ## Folder structure
@@ -75,7 +75,7 @@ Templates/               course templates (do not edit)
 - Never change tests to make them pass without asking. If a test looks wrong, stop and explain why.
 - For a new story: the acceptance-criteria tests are written first and committed while red (`test: ... (failing)`); only then is the implementation written.
 - No special-casing of test data in the code (`if (title === "...")`) and no hard-coded expected values.
-- Tests use the separate test database (`server/prisma/test.db`), never `dev.db`. E2E uses `e2e.db`.
+- Tests reset only disposable PostgreSQL databases ending in _test or _e2e.
 - A good test asserts the exact status code AND the error message or body, not `toBeDefined()`. Cover the error path of every acceptance criterion, not only the happy path.
 - Run `npm test` before every commit; CI runs `npm test` and `npm run test:e2e` on every pull request.
 

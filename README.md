@@ -2,47 +2,66 @@
 
 A web app for creating and managing guaranteed-purchase (bao tiêu) contracts for agricultural produce between farmers and buying enterprises.
 
-Stack: React + Vite + TypeScript (`client/`), Node.js + Express + TypeScript (`server/`), Prisma + SQLite, zod. npm workspaces monorepo.
+Stack: React + Vite + TypeScript (`client/`), Node.js + Express + TypeScript (`server/`), Prisma + PostgreSQL, zod. npm workspaces monorepo.
 
 ## Prerequisites
 
-- Node.js 20.19 or newer (or 22.12 or newer) and npm
+- Node.js 24.15+ (24 LTS) and npm
+- PostgreSQL 16 or Docker for local development and tests
 
 ## Setup
 
-Run these from the repository root.
+Use Node.js 24.15+ (24 LTS), npm and PostgreSQL 16. From the repository root, start an isolated server with Docker or use an existing local PostgreSQL installation. Reserve three empty databases for this project. The commands below use the same loopback port as the Windows verification run.
 
-1. Install dependencies:
-
-   ```
-   npm install
-   ```
-
-2. Create the env file from the example (once):
-
-   - Windows: `copy .env.example server\.env`
-   - macOS / Linux: `cp .env.example server/.env`
-
-3. Create the database:
-
-   ```
-   cd server
-   npx prisma migrate dev --name init
-   cd ..
-   ```
-
-## Run
-
-From the repository root:
-
+```sh
+docker run -d --rm --name preonic-lab09 -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55439:5432 postgres:16-alpine
 ```
+
+Wait until PostgreSQL is ready. This disposable container loses its data on stop. For persistent development use a separate installation or a persistent volume.
+
+```sh
+docker exec preonic-lab09 createdb -U postgres app
+docker exec preonic-lab09 createdb -U postgres app_test
+docker exec preonic-lab09 createdb -U postgres app_e2e
+```
+
+Set these shell variables for the current session. The examples use disposable local credentials. For the default PostgreSQL port (5432), use the values in `.env.example`.
+
+```powershell
+$env:DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:55439/app'
+$env:TEST_DATABASE_URL=$env:DATABASE_URL+'_test'
+$env:E2E_DATABASE_URL=$env:DATABASE_URL+'_e2e'
+$env:CORS_ORIGIN='http://localhost:5173'
+```
+
+```sh
+export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55439/app
+export TEST_DATABASE_URL="${DATABASE_URL}_test" E2E_DATABASE_URL="${DATABASE_URL}_e2e"
+export CORS_ORIGIN=http://localhost:5173
+```
+
+```sh
+npm ci
+npm run db:deploy -w server
 npm run dev
 ```
 
-- Client: http://localhost:5173
-- API: http://localhost:3000 (for example http://localhost:3000/api/contracts)
+Open http://localhost:5173 and check http://localhost:3000/health. Leave `VITE_API_URL` unset to proxy `/api` through Vite.
 
-The client proxies `/api` to the API, so open the client URL in the browser.
+## Tests
+
+Stop both development servers first and keep the shell variables above. Each suite resets its own database from migrations. Use disposable databases only. The reset guard requires plain PostgreSQL URLs without query options and distinct suffixes (`_test` for Vitest and `_e2e` for Playwright). Without overrides the tests use localhost port 5432 and databases `app_test` and `app_e2e`.
+
+```sh
+npm test
+npm run test:hooks
+npx playwright install chromium
+npm run test:e2e
+```
+
+## Deploy
+
+See the [operations runbook](docs/runbook.md) for Vercel, Render and Neon configuration, rollout checks and recovery.
 
 ## Troubleshooting
 
