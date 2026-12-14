@@ -1,12 +1,11 @@
 import { defineConfig } from "vitest/config";
+import { databaseUrl } from "../scripts/test-db.cjs";
 
-// Tests use their own SQLite file (never the dev database). Files run one after another
-// because they share that single database.
 export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
-    env: { DATABASE_URL: "file:./test.db" },
+    env: { DATABASE_URL: databaseUrl("test"), CORS_ORIGIN: "http://localhost:5173", LOG_LEVEL: "info" },
     globalSetup: ["./tests/global-setup.ts"],
     setupFiles: ["./tests/setup.ts"],
     fileParallelism: false,

@@ -278,9 +278,7 @@ contractsRouter.post("/:id/milestones/:milestoneId/confirm", async (req, res) =>
 
 class EscrowStateChanged extends Error {}
 
-// SQLite has one writer and one connection, so concurrent interactive transactions queue up and time out.
-// Release requests are therefore run one after another inside this single server process
-// (enough for the localhost demo; with PostgreSQL in Session 9 use row locks instead).
+// Serialize releases within this process. Other server instances have independent queues.
 let releaseQueue: Promise<unknown> = Promise.resolve();
 function runOneAtATime<T>(task: () => Promise<T>): Promise<T> {
   const next = releaseQueue.then(task, task);
