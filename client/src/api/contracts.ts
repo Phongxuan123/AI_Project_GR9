@@ -45,7 +45,8 @@ export interface ContractInput {
   paymentTerms: PaymentTerms;
 }
 
-const BASE = "/api/contracts";
+const apiUrl = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+const BASE = `${apiUrl}/api/contracts`;
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
