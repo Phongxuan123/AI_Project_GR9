@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: preonic-api
+    runtime: node
+    region: singapore
+    plan: free
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /health
+    buildCommand: npm ci --include=dev && npx prisma generate --schema server/prisma/schema.prisma && npm run build -w server && npx prisma migrate deploy --schema server/prisma/schema.prisma
+    startCommand: npm run start -w server
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false

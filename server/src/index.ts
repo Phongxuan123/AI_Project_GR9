@@ -1,6 +1,7 @@
 import { app } from "./app";
+import { env } from "./env";
+import { logger } from "./logger";
 
-const port = Number(process.env.PORT) || 3000;
-app.listen(port, () => {
-  console.log(`API listening on http://localhost:${port}`);
+app.listen(env.PORT, () => {
+  logger.info({ port: env.PORT }, "API listening");
 });
